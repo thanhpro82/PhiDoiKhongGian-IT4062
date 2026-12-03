@@ -23,15 +23,16 @@ Project_PhiDoiKhongGian/
 │   ├── compat.h                # Lớp tương thích Socket & poll() cho Linux / Windows
 │   ├── protocol.h              # Hằng số giao thức, mã phản hồi và thông số game
 │   └── models.h                # Cấu trúc dữ liệu: Ship, User, Team, Question, Match
-├── server/
-│   ├── main.c                  # TCP Server event loop dùng poll() & bộ định tuyến lệnh
-│   ├── auth.h / auth.c         # Đăng ký, đăng nhập, đăng xuất, lưu/nạp accounts.txt
-│   ├── team.h / team.c         # Tạo đội, mời, xin vào đội, phê duyệt, kick, rời đội
-│   ├── chest.h / chest.c       # Mở rương Đồng/Bạc/Vàng, nạp câu hỏi & chấm đáp án
-│   ├── shop.h / shop.c         # Trang bị vũ khí, giáp, nguồn laze & sửa chữa tàu
-│   └── battle.h / battle.c     # Thách đấu đội, chấp nhận thách đấu & chiến đấu theo đội
-└── client/
-    └── main.c                  # Client CLI tương tác theo menu đầy đủ các chức năng
+├── src/
+│   ├── server/
+│   │   ├── main.c              # TCP Server event loop dùng poll() & bộ định tuyến lệnh
+│   │   ├── auth.h / auth.c     # Đăng ký, đăng nhập, đăng xuất, lưu/nạp accounts.txt
+│   │   ├── team.h / team.c     # [TODO - TV1] Tạo đội, mời, xin vào đội, phê duyệt, kick, rời đội
+│   │   ├── chest.h / chest.c   # [TODO - TV2] Mở rương Đồng/Bạc/Vàng, nạp câu hỏi & chấm đáp án
+│   │   ├── shop.h / shop.c     # [TODO - TV2] Trang bị vũ khí, giáp, nguồn laze & sửa chữa tàu
+│   │   └── battle.h / battle.c # [TODO - TV3] Thách đấu đội, chấp nhận thách đấu & chiến đấu
+│   └── client/
+│       └── main.c              # Client CLI tương tác theo menu đầy đủ các chức năng
 ```
 
 ---
