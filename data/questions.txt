@@ -1,0 +1,13 @@
+# tier|question|answer
+BRONZE|Giao thuc nao hoat dong o tang giao van va dam bao tin cay? (A. UDP / B. TCP / C. IP / D. ARP)|B
+BRONZE|Cong mac dinh cua giao thuc HTTP la bao nhieu? (Tra loi so)|80
+BRONZE|Dia chi IPv4 co do dai bao nhieu bit? (A. 16 / B. 32 / C. 64 / D. 128)|B
+BRONZE|Ham nao tao socket trong lap trinh mang C? (Tra loi ten ham)|socket
+SILVER|Co che bat tay cua TCP gom may buoc? (A. 2 / B. 3 / C. 4 / D. 5)|B
+SILVER|Ham nao chuyen so nguyen 16-bit tu host byte order sang network byte order? (Tra loi ten ham)|htons
+SILVER|Dia chi loopback cua IPv4 la gi? (Tra loi dang x.x.x.x)|127.0.0.1
+SILVER|Trong mo hinh OSI, tang nao thuc hien dinh tuyen goi tin? (A. Data Link / B. Network / C. Transport / D. Session)|B
+GOLD|Ham I/O multiplexing nao dung mang struct pollfd de giam sat nhieu descriptor? (Tra loi ten ham)|poll
+GOLD|Co che nao trong TCP giup phia gui khong lam tran bo dem phia nhan? (A. Flow control / B. Routing / C. DNS / D. ARP)|A
+GOLD|Flag nao cua fcntl() dat socket vao che do khong chan (non-blocking) tren Linux? (Tra loi ten hang so)|O_NONBLOCK
+GOLD|Tin hieu nao duoc kernel gui toi tien trinh trong che do Signal-driven I/O? (Tra loi ten tin hieu)|SIGIO

@@ -1,0 +1,5 @@
+# username password coins hp armor cannon30_cnt ammo30 laser_cnt laser_charges missiles armor_layers
+pilot1 123456 500 1000 0 1 50 0 0 0 0
+pilot2 123456 500 1000 0 1 50 0 0 0 0
+pilot3 123456 500 1000 0 1 50 0 0 0 0
+pilot4 123456 500 1000 0 1 50 0 0 0 0
