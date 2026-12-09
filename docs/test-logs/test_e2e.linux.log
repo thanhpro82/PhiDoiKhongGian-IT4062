@@ -1,6 +1,6 @@
-# Run at 2026-12-09T05:40:24 on Linux 6.6.87.2-microsoft-standard-WSL2 (x86_64), Python 3.12.3
+# Run at 2026-12-09T05:56:21 on Linux 6.6.87.2-microsoft-standard-WSL2 (x86_64), Python 3.12.3
 # Suite: End-to-end integration (issue #4)
-# Result: PASSED in 13.9s
+# Result: PASSED in 13.8s
 
 [PASS] A1. 6 pilots registered and logged in
 [PASS] A2. Two full 3-pilot teams (invite + request/approve)
@@ -19,6 +19,6 @@
 [PASS] D3. Leadership handed to an online member (leave, disconnect, re-login)
 [PASS] D4. TEAM_LIST lists all 50 teams (4309 bytes)
 [PASS] D5a. Slow-reading client: max latency for others 1 ms
-[PASS] D5b. Non-reading client (3232 KB pushed) dropped; server stays responsive
+[PASS] D5b. Non-reading client (3180 KB pushed) dropped; server stays responsive
 
 ALL END-TO-END INTEGRATION TESTS PASSED!

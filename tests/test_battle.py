@@ -2,8 +2,8 @@
 """
 End-to-end tests for the Challenge & Battle module (Issues #9 and #10).
 
-Covers CHALLENGE_SEND, CHALLENGE_ACCEPT, CHALLENGE_DECLINE, BATTLE_STATUS and
-ATTACK over real TCP connections, using a disposable copy of the data files so
+Covers CHALLENGE_SEND, CHALLENGE_ACCEPT, CHALLENGE_DECLINE, BATTLE_STATUS,
+ATTACK and BATTLE_SURRENDER (plus the victory coin reward) over real TCP connections, using a disposable copy of the data files so
 the repository's data/accounts.txt is never modified.
 """
 
@@ -112,7 +112,7 @@ def scenario(c, workdir, port):
 
     # 1. Unauthenticated
     for cmd in ["CHALLENGE_SEND Blue", "CHALLENGE_ACCEPT Red", "CHALLENGE_DECLINE Red",
-                "BATTLE_STATUS", "ATTACK b1 CANNON30"]:
+                "BATTLE_STATUS", "ATTACK b1 CANNON30", "BATTLE_SURRENDER"]:
         expect(r1, cmd, 401)
     print("[PASS] 1. Unauthenticated 401 checks")
 
@@ -145,7 +145,9 @@ def scenario(c, workdir, port):
     expect(r1, "BATTLE_STATUS", 404)
     expect(lone, "BATTLE_STATUS", 404)
     expect(r1, "ATTACK b1 CANNON30", 409)
-    print("[PASS] 3. BATTLE_STATUS / ATTACK outside a match")
+    expect(r1, "BATTLE_SURRENDER", 409)
+    expect(lone, "BATTLE_SURRENDER", 404)
+    print("[PASS] 3. BATTLE_STATUS / ATTACK / BATTLE_SURRENDER outside a match")
 
     # 4. Sending a challenge + 210 push to the whole target team
     expect(r1, "CHALLENGE_SEND Blue", 200)
@@ -239,12 +241,15 @@ def scenario(c, workdir, port):
     # 11. Counter-attack from the other team
     expect(b1, "ATTACK r1 CANNON30", 200, "HP 990/1000")
     notes_with(r1, "BATTLE_HIT", "'b1'", "HP 990/1000")
-    print("[PASS] 11. Counter-attack")
+    expect(b2, "BATTLE_SURRENDER", 403, "Doi truong")  # only the leader may surrender
+    expect(g1, "BATTLE_SURRENDER", 409)                # Green is not in a match
+    print("[PASS] 11. Counter-attack; BATTLE_SURRENDER is leader-only")
 
     # 12. Victory: last enemy ship destroyed -> match ends and unlocks both teams
-    resp = expect(r1, "ATTACK b1 MISSILE", 200, "HP 0/1000", "CHIEN THANG")
+    resp = expect(r1, "ATTACK b1 MISSILE", 200, "HP 0/1000", "CHIEN THANG", "Thuong +1000 coin",
+                  "So du: 5900")
     for cl in (r1, r2, b1, b2):
-        notes_with(cl, "BATTLE_END", "Tran #0", "'Red' CHIEN THANG")
+        notes_with(cl, "BATTLE_END", "Tran #0", "'Red' CHIEN THANG", "+1000 coin")
     lst = expect(g1, "TEAM_LIST", 200)
     assert "DANG DAU" not in lst, lst
     expect(r1, "BATTLE_STATUS", 404)
@@ -257,15 +262,19 @@ def scenario(c, workdir, port):
     assert (r1s["hp"], r1s["ammo30"], r1s["laser_charges"], r1s["missiles"]) == (990, 99, 9, 2), r1s
     assert (b1s["hp"], b1s["armor"], b1s["armor_layers"], b1s["ammo30"]) == (0, 0, 0, 49), b1s
     assert b2s["hp"] == 0, b2s
-    print("[PASS] 13. Ship state persisted to accounts.txt")
+    # Victory reward: +1000 for EVERY member of the winning team (r1: 5000 - 100 ammo + 1000)
+    assert r1s["coins"] == 5900 and read_ship(workdir, "r2")["coins"] == 1000, r1s
+    assert b1s["coins"] == 0 and b2s["coins"] == 0, (b1s, b2s)
+    print("[PASS] 13. Ship state + victory reward persisted to accounts.txt")
 
     # 14. Match slot reuse + repair + armor re-purchase after depletion
     expect(r1, "CHALLENGE_SEND Green", 200)
     g1.drain_notifications()
     expect(g1, "CHALLENGE_ACCEPT Red", 200, "Tran #0")
     expect(r1, "ATTACK g1 MISSILE", 200, "HP 200/1000")
-    expect(r1, "ATTACK g1 MISSILE", 200, "HP 0/1000", "CHIEN THANG")
+    expect(r1, "ATTACK g1 MISSILE", 200, "HP 0/1000", "CHIEN THANG", "So du: 6900")
     notes_with(g1, "BATTLE_END", "'Red' CHIEN THANG")
+    assert read_ship(workdir, "g1")["coins"] == 0
     expect(b1, "SHIP_REPAIR 1000", 403)  # b1 has 0 coins
     expect(r1, "SHIP_REPAIR 10", 200, "HP: 1000/1000")
     print("[PASS] 14. Match slot reused after release, post-battle repair")
@@ -317,6 +326,28 @@ def scenario(c, workdir, port):
     notes_with(r2b, "BATTLE_END", "'Red' bo cuoc", "'Ghost' CHIEN THANG")
     expect(r2b, "BATTLE_STATUS", 404)
     print("[PASS] 19. LOGOUT mid-match -> forfeit")
+
+    # 19b. Winning by forfeit pays no reward (prevents coin farming with a throwaway team)
+    assert read_ship(workdir, "r1")["coins"] == 6890, read_ship(workdir, "r1")
+    assert read_ship(workdir, "r2")["coins"] == 2000, read_ship(workdir, "r2")
+    print("[PASS] 19b. No victory reward when the opponent forfeits")
+
+    # 20. BATTLE_SURRENDER: leader gives up, opponent wins immediately, no reward
+    expect(r1, "LOGIN r1 pw", 200)
+    expect(r1, "CHALLENGE_SEND Ghost", 200)
+    notes_with(r2b, "CHALLENGE", "Red")
+    expect(r2b, "CHALLENGE_ACCEPT Red", 200)
+    notes_with(r1, "BATTLE_START", "Ghost")
+    expect(r1, "BATTLE_SURRENDER", 200, "dau hang")
+    notes_with(r1, "BATTLE_END", "'Red' dau hang", "'Ghost' CHIEN THANG")
+    notes_with(r2b, "BATTLE_END", "'Red' dau hang", "'Ghost' CHIEN THANG", "khong duoc thuong")
+    expect(r1, "BATTLE_STATUS", 404)
+    expect(r1, "BATTLE_SURRENDER", 409)
+    expect(r2b, "ATTACK r1 CANNON30", 409)
+    assert "DANG DAU" not in expect(r1, "TEAM_LIST", 200)
+    assert read_ship(workdir, "r2")["coins"] == 2000, read_ship(workdir, "r2")
+    assert read_ship(workdir, "r1")["coins"] == 6890, read_ship(workdir, "r1")
+    print("[PASS] 20. BATTLE_SURRENDER ends the match, opponent wins without reward")
 
 
 if __name__ == "__main__":

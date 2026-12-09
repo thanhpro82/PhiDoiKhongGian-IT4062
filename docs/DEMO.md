@@ -35,7 +35,7 @@ Các tài khoản `pilot1`…`pilot6` có sẵn trong `data/accounts.txt` (500 c
 Muốn demo đăng ký, dùng menu **1** với một tên mới (ví dụ `demo1 / 123`).
 
 > Trên Linux, thông báo đẩy (`210`) hiện **ngay lập tức** khi client đang chờ chọn menu.
-> Trên Windows, thông báo hiện ở lần thao tác kế tiếp hoặc khi chọn **22. Kiểm tra thông báo**.
+> Trên Windows, thông báo hiện ở lần thao tác kế tiếp hoặc khi chọn **23. Kiểm tra thông báo**.
 
 ---
 
@@ -70,6 +70,7 @@ Muốn demo đăng ký, dùng menu **1** với một tên mới (ví dụ `demo1
 | 3.1 | T1 | `14` → `GOLD` → nhập đáp án đúng | `200 Tra loi dung! +2000 coin` |
 | 3.2 | T2 | `14` → `SILVER` → đáp án sai | `200 Tra loi sai. Ban khong nhan duoc coin.` |
 | 3.3 | Mọi người | Mở thêm rương để đủ coin mua trang bị | Coin tăng: Đồng +100, Bạc +500, Vàng +2000 |
+| 3.4 | T3 | Gửi thô `CHEST_OPEN GOLD` 2 lần liên tiếp (vd. qua `nc`) | Lần 2: `409 Ban dang co 1 ruong chua tra loi!` (không được đổi câu hỏi) |
 
 Đáp án nằm trong `data/questions.txt` (cột cuối, không phân biệt hoa thường).
 
@@ -84,7 +85,7 @@ Muốn demo đăng ký, dùng menu **1** với một tên mới (ví dụ `demo1
 | 4.5 | T3 | `15` → `MISSILE` khi chỉ có 500 coin | `403 Khong du coin.` |
 | 4.6 | T1 | `16` → `100` khi HP đầy | `409 Tau da day HP.` |
 
-## 5. Thách đấu & chiến đấu (menu 17–21)
+## 5. Thách đấu & chiến đấu (menu 17–22)
 
 | Bước | Terminal | Thao tác | Kết quả mong đợi |
 |---|---|---|---|
@@ -97,8 +98,11 @@ Muốn demo đăng ký, dùng menu **1** với một tên mới (ví dụ `demo1
 | 5.7 | T5 | `16` → `100` (sửa tàu giữa trận) | `409 Khong the sua chua tau khi dang trong tran dau!` |
 | 5.8 | T2 | `13` (rời đội giữa trận) | `409 Khong the roi doi khi doi dang trong tran dau!` |
 | 5.9 | Hai đội | Bắn qua lại bằng `CANNON30` / `LASER` / `MISSILE` | Tàu về HP 0 → `DA BI HA`, không thể bắn / bị bắn |
-| 5.10 | — | Hạ tàu cuối cùng của một đội | Mọi người nhận `210 BATTLE_END \| ... CHIEN THANG!`; `TEAM_LIST` trở lại `SAN SANG` |
-| 5.11 | Đội thua | `16` → `1000` | Sửa tàu (1 coin / 1 HP) sau trận |
+| 5.10 | — | Hạ tàu cuối cùng của một đội | Mọi người nhận `210 BATTLE_END \| ... CHIEN THANG! ... +1000 coin`; người bắn thấy `Thuong +1000 coin (So du: ...)`; `TEAM_LIST` trở lại `SAN SANG` |
+| 5.11 | Đội thắng | `4` (STATUS) | Coin của **mọi** thành viên đội thắng tăng 1000 |
+| 5.12 | Đội thua | `16` → `1000` | Sửa tàu (1 coin / 1 HP) sau trận |
+| 5.13 | T1, T4 | Vào trận mới, T5 chọn `22` | `403 Chi Doi truong moi co quyen dau hang!` |
+| 5.14 | T4 | `22` → `YES` | `200 Doi ban da dau hang`; mọi người nhận `210 BATTLE_END \| ... dau hang. Doi 'Alpha' CHIEN THANG! (... khong duoc thuong coin.)` |
 
 Mẹo bắn nhanh trong demo: tên lửa (800 Dam) + laze (100 Dam) hạ một tàu 1000 HP không giáp chỉ trong 3 phát.
 
@@ -124,8 +128,8 @@ make test            # build + chạy 5 bộ test, lưu log vào docs/test-logs/
 | Bộ test | Nội dung |
 |---|---|
 | `tests/test_team.py` | 9 lệnh quản lý đội, thông báo 210, giới hạn 3 người, chuyển quyền / giải tán |
-| `tests/test_economy.py` | 3 loại rương, đúng/sai/chưa mở rương, 6 vật phẩm, giới hạn slot, thiếu coin, sửa tàu |
-| `tests/test_battle.py` | Thách đấu / chấp nhận / từ chối, công thức Armor–HP, 3 vũ khí, thắng/thua, bỏ cuộc khi mất kết nối |
+| `tests/test_economy.py` | 3 loại rương, đúng/sai/chưa mở rương, chống đổi câu hỏi, 6 vật phẩm, giới hạn slot, thiếu coin, sửa tàu |
+| `tests/test_battle.py` | Thách đấu / chấp nhận / từ chối, công thức Armor–HP, 3 vũ khí, thắng/thua, thưởng chiến thắng, đầu hàng, bỏ cuộc khi mất kết nối |
 | `tests/test_client.py` | Điều khiển **client thật** qua menu (đăng nhập, thông báo, rương, kiểm tra đầu vào, thoát) |
 | `tests/test_e2e.py` | Kịch bản #4 đầy đủ 3 vs 3, mất kết nối giữa trận, dữ liệu phân mảnh, 60 kết nối đồng thời |
 

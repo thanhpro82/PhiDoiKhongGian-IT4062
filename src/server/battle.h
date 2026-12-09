@@ -8,6 +8,8 @@ void cmd_challenge_accept(GameServer *gs, ClientSession *cli, const char *from_t
 void cmd_challenge_decline(GameServer *gs, ClientSession *cli, const char *from_team);
 void cmd_battle_status(GameServer *gs, ClientSession *cli);
 void cmd_attack(GameServer *gs, ClientSession *cli, const char *target_user, const char *weapon);
+/* Doi truong dau hang: doi phuong thang ngay, khong ai duoc thuong coin */
+void cmd_battle_surrender(GameServer *gs, ClientSession *cli);
 
 /* Tra ve 1 neu nguoi choi user_idx thuoc mot doi dang trong tran dau */
 int  battle_user_in_match(const GameServer *gs, int user_idx);

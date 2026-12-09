@@ -1,6 +1,6 @@
-# Run at 2026-12-09T12:42:33 on Windows 11 (AMD64), Python 3.13.11
+# Run at 2026-12-09T13:00:22 on Windows 11 (AMD64), Python 3.13.11
 # Suite: CLI client smoke test (issue #4)
-# Result: PASSED in 1.4s
+# Result: PASSED in 1.5s
 
 [PASS] 1. Login through the menu
 [PASS] 2. Push notification (210) is displayed
@@ -8,6 +8,7 @@
 [PASS] 4. Multi-line formatting of TEAM_INFO
 [PASS] 5. Chest question/answer flow
 [PASS] 6. Local validation of arguments and menu choices
+[PASS] 6b. Surrender menu asks for confirmation before sending
 [PASS] 7. STATUS and clean QUIT
 
 ALL CLIENT SMOKE TESTS PASSED!

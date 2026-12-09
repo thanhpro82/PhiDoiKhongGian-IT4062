@@ -164,6 +164,8 @@ static int dispatch_command(GameServer *gs, ClientSession *cli, const char *line
         cmd_battle_status(gs, cli);
     } else if (strcasecmp(cmd, "ATTACK") == 0) {
         cmd_attack(gs, cli, arg1, arg2);
+    } else if (strcasecmp(cmd, "BATTLE_SURRENDER") == 0) {
+        cmd_battle_surrender(gs, cli);
     } else if (strcasecmp(cmd, "QUIT") == 0 || strcasecmp(cmd, "EXIT") == 0) {
         send_to_client(cli, "221 Tam biet phi cong!\n");
         return -1;

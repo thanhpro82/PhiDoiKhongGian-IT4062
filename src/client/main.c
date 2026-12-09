@@ -38,7 +38,8 @@ static void socket_perror(const char *what) {
 }
 
 enum {
-    MENU_MAX_CHOICE = 22,
+    MENU_CHOICE_NOTIFY = 23,
+    MENU_MAX_CHOICE = 23,
     MAX_INVALID_CHOICES = 3
 };
 
@@ -289,8 +290,8 @@ static void print_menu(void) {
     printf(" [KHO BAU]    14. Mo ruong tra loi cau hoi (Dong/Bac/Vang)\n");
     printf(" [CUA HANG]   15. Mua trang bi  16. Sua chua tau (1 coin/HP)\n");
     printf(" [CHIEN DAU]  17. Thach dau doi 18. Nhan thach dau 19. Tu choi thach dau\n");
-    printf("              20. Xem tran dau  21. Tan cong (ATTACK)\n");
-    printf("              22. Kiem tra thong bao    0. Thoat\n");
+    printf("              20. Xem tran dau  21. Tan cong (ATTACK) 22. Dau hang\n");
+    printf(" [KHAC]       23. Kiem tra thong bao    0. Thoat\n");
     printf("==========================================================\n");
 }
 
@@ -386,6 +387,14 @@ static int build_command(int choice, char *cmd, size_t size) {
             TOKEN("Username muc tieu: ", a1);
             TOKEN("Vu khi (CANNON30 / LASER / MISSILE): ", a2);
             snprintf(cmd, size, "ATTACK %s %s", a1, a2);
+            return 1;
+        case 22:
+            TOKEN("Xac nhan DAU HANG? Doi phuong se thang ngay (go YES de xac nhan): ", a1);
+            if (strcasecmp(a1, "YES") != 0) {
+                printf("[*] Da huy lenh dau hang.\n");
+                return 0;
+            }
+            snprintf(cmd, size, "BATTLE_SURRENDER");
             return 1;
         default:
             return 0;
@@ -495,7 +504,7 @@ int main(int argc, char *argv[]) {
             if (request_command(sock, "QUIT", resp, sizeof(resp))) print_response(resp);
             break;
         }
-        if (choice == 22) {
+        if (choice == MENU_CHOICE_NOTIFY) {
             int n = drain_notifications(sock);
             if (n < 0) {
                 printf("%s[!] Mat ket noi voi server!%s\n", C_RED, C_RESET);

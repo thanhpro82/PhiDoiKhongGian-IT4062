@@ -51,6 +51,8 @@ Giao thức chạy trên **TCP**, định dạng dòng văn bản kết thúc b�
   `200 QUESTION|<tier>|<reward>|<question_text>`
 - `CHEST_ANSWER <answer>` — Trả lời câu hỏi đang mở để nhận coin (`100` / `500` / `2000`)
 
+> Mỗi phiên chỉ có **1 câu hỏi đang mở**: phải `CHEST_ANSWER` trước khi mở rương khác (`409` nếu mở tiếp — chống "đổi câu hỏi" để chọn câu dễ). Trả lời sai thì mất rương (không bị trừ coin); đăng xuất cũng hủy câu hỏi đang mở. Đáp án không phân biệt hoa/thường và bỏ khoảng trắng hai đầu. Được phép mở rương cả trong trận đấu để kiếm coin tiếp tế.
+
 ### 2.4. Cửa hàng & Sửa chữa (Shop)
 - `SHOP_BUY <item>` — Mua trang bị cho phi thuyền:
   - `AMMO30` — 100 coin / thùng 50 viên đạn 30mm
@@ -67,6 +69,7 @@ Giao thức chạy trên **TCP**, định dạng dòng văn bản kết thúc b�
 - `CHALLENGE_DECLINE <from_team>` — *(Đội trưởng)* Từ chối lời mời thách đấu
 - `BATTLE_STATUS` — Xem trạng thái trận đấu hiện tại (HP/Armor của 2 đội)
 - `ATTACK <target_username> <CANNON30|LASER|MISSILE>` — Tấn công phi thuyền đối phương
+- `BATTLE_SURRENDER` — *(Đội trưởng)* Đầu hàng: trận kết thúc ngay, đội đối phương thắng (`409` nếu không trong trận, `403` nếu không phải Đội trưởng)
 
 #### Luật thách đấu & chiến đấu
 - Chỉ **Đội trưởng** được gửi / chấp nhận / từ chối thách đấu (`403` nếu không phải). Cả hai đội phải đang rảnh (`409` nếu đang trong trận) và còn ít nhất 1 phi thuyền có `HP > 0`; đội gửi phải còn ít nhất 1 phi công trực tuyến khi lời mời được chấp nhận.
@@ -77,7 +80,9 @@ Giao thức chạy trên **TCP**, định dạng dòng văn bản kết thúc b�
 - Trong trận: **không được** `SHIP_REPAIR` hay mua giáp (`409`); vẫn được mua đạn, pháo laze, bộ nguồn và tên lửa để tiếp tế. Không được rời đội / kick / mời / duyệt thành viên.
 - Trạng thái tàu được lưu vào `data/accounts.txt` sau mỗi phát bắn.
 - Đội bị hạ toàn bộ phi thuyền thua; trận kết thúc, cả 2 đội được mở khóa (`match_id = -1`).
-- Nếu **toàn bộ phi công** của một đội ngắt kết nối hoặc `LOGOUT` giữa trận, đội đó bị xử **bỏ cuộc** và đối phương thắng.
+- **Thưởng chiến thắng:** khi hạ toàn bộ phi thuyền đối phương, **mỗi thành viên** đội thắng (kể cả tàu đã bị hạ hoặc đang ngoại tuyến) nhận **+1000 coin** (`REWARD_BATTLE_WIN`), lưu cùng lần ghi file của phát bắn cuối. Thắng do đối phương bỏ cuộc / đầu hàng **không có thưởng** (chống dựng đội ảo để "cày" coin).
+- Nếu **toàn bộ phi công** của một đội ngắt kết nối hoặc `LOGOUT` giữa trận, đội đó bị xử **bỏ cuộc** và đối phương thắng. Nếu cả hai đội đều không còn ai trực tuyến, trận bị hủy.
+- Đội trưởng có thể `BATTLE_SURRENDER` để kết thúc trận sớm (ví dụ khi đội hết đạn và không đủ coin tiếp tế).
 
 #### Thông báo đẩy (`210`) của module chiến đấu
 | Sự kiện | Người nhận | Mẫu |
@@ -87,4 +92,6 @@ Giao thức chạy trên **TCP**, định dạng dòng văn bản kết thúc b�
 | Bắt đầu trận | Cả 2 đội (trừ người chấp nhận) | `210 BATTLE_START \| Tran #N: Doi 'A' vs Doi 'B' bat dau! ...` |
 | Mỗi phát bắn | Cả 2 đội (trừ người bắn – nhận `200 ATTACK`) | `210 BATTLE_HIT \| Tran #N: 'x' (Doi 'A') ban 'y' (Doi 'B') bang LASER: Dam 100, giap hap thu a, HP -h -> HP .../1000, Armor ...` |
 | Phi công rời mạng | Cả 2 đội | `210 BATTLE \| Phi cong 'x' (Doi 'A') da roi mang trong tran #N.` |
-| Kết thúc trận | Cả 2 đội | `210 BATTLE_END \| Tran #N ket thuc: Doi 'A' CHIEN THANG! ...` |
+| Kết thúc trận (hạ toàn bộ) | Cả 2 đội | `210 BATTLE_END \| Tran #N ket thuc: Doi 'A' CHIEN THANG! Toan bo phi thuyen doi 'B' da bi ha. Moi thanh vien doi thang +1000 coin.` |
+| Kết thúc trận (bỏ cuộc) | Cả 2 đội | `210 BATTLE_END \| Tran #N ket thuc: Doi 'B' bo cuoc (tat ca phi cong roi mang). Doi 'A' CHIEN THANG!` |
+| Kết thúc trận (đầu hàng) | Cả 2 đội | `210 BATTLE_END \| Tran #N ket thuc: Doi 'B' dau hang. Doi 'A' CHIEN THANG! (Thang do doi phuong dau hang khong duoc thuong coin.)` |
