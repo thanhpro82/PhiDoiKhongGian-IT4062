@@ -60,3 +60,24 @@ Giao thức chạy trên **TCP**, định dạng dòng văn bản kết thúc b�
 - `CHALLENGE_DECLINE <from_team>` — *(Đội trưởng)* Từ chối lời mời thách đấu
 - `BATTLE_STATUS` — Xem trạng thái trận đấu hiện tại (HP/Armor của 2 đội)
 - `ATTACK <target_username> <CANNON30|LASER|MISSILE>` — Tấn công phi thuyền đối phương
+
+#### Luật thách đấu & chiến đấu
+- Chỉ **Đội trưởng** được gửi / chấp nhận / từ chối thách đấu (`403` nếu không phải). Cả hai đội phải đang rảnh (`409` nếu đang trong trận) và còn ít nhất 1 phi thuyền có `HP > 0`; đội gửi phải còn ít nhất 1 phi công trực tuyến khi lời mời được chấp nhận.
+- Mỗi đội chỉ giữ **1 lời mời thách đấu chờ duyệt** (hiển thị trong `TEAM_INFO`). Lời mời bị hủy tự động khi trận đấu bắt đầu hoặc khi đội gửi giải tán.
+- Vũ khí: `CANNON30` (cần pháo 30mm, tốn 1 viên `ammo30`, `Dam = 10`), `LASER` (cần pháo laze, tốn 1 lần bắn `laser_charges`, `Dam = 100`), `MISSILE` (tốn 1 quả tên lửa, `Dam = 800`). Thiếu vũ khí/đạn → `403`.
+- Sát thương: mỗi điểm `Armor` hấp thụ (và bị tiêu hao) 1 điểm `Dam`, phần dư trừ vào `HP` (không âm). Khi `Armor` về 0, số lớp giáp được reset để có thể mua lại giáp.
+- Phi thuyền `HP == 0` là **đã bị hạ**: không thể bắn (`403`) và không thể bị nhắm bắn (`409`). Chỉ được bắn phi thuyền thuộc đội đối phương trong cùng trận (`400` nếu cùng đội, `404` nếu không thuộc trận).
+- Trong trận: **không được** `SHIP_REPAIR` hay mua giáp (`409`); vẫn được mua đạn, pháo laze, bộ nguồn và tên lửa để tiếp tế. Không được rời đội / kick / mời / duyệt thành viên.
+- Trạng thái tàu được lưu vào `data/accounts.txt` sau mỗi phát bắn.
+- Đội bị hạ toàn bộ phi thuyền thua; trận kết thúc, cả 2 đội được mở khóa (`match_id = -1`).
+- Nếu **toàn bộ phi công** của một đội ngắt kết nối hoặc `LOGOUT` giữa trận, đội đó bị xử **bỏ cuộc** và đối phương thắng.
+
+#### Thông báo đẩy (`210`) của module chiến đấu
+| Sự kiện | Người nhận | Mẫu |
+|---|---|---|
+| Lời mời thách đấu | Toàn bộ đội bị thách đấu | `210 CHALLENGE \| Doi 'A' (Doi truong: x) thach dau doi 'B'! ...` |
+| Từ chối / hủy lời mời | Đội trưởng liên quan | `210 CHALLENGE \| Doi 'B' da tu choi loi moi thach dau cua doi 'A'.` |
+| Bắt đầu trận | Cả 2 đội (trừ người chấp nhận) | `210 BATTLE_START \| Tran #N: Doi 'A' vs Doi 'B' bat dau! ...` |
+| Mỗi phát bắn | Cả 2 đội (trừ người bắn – nhận `200 ATTACK`) | `210 BATTLE_HIT \| Tran #N: 'x' (Doi 'A') ban 'y' (Doi 'B') bang LASER: Dam 100, giap hap thu a, HP -h -> HP .../1000, Armor ...` |
+| Phi công rời mạng | Cả 2 đội | `210 BATTLE \| Phi cong 'x' (Doi 'A') da roi mang trong tran #N.` |
+| Kết thúc trận | Cả 2 đội | `210 BATTLE_END \| Tran #N ket thuc: Doi 'A' CHIEN THANG! ...` |

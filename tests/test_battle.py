@@ -1,0 +1,323 @@
+#!/usr/bin/env python3
+"""
+End-to-end tests for the Challenge & Battle module (Issues #9 and #10).
+
+Covers CHALLENGE_SEND, CHALLENGE_ACCEPT, CHALLENGE_DECLINE, BATTLE_STATUS and
+ATTACK over real TCP connections, using a disposable copy of the data files so
+the repository's data/accounts.txt is never modified.
+"""
+
+from contextlib import contextmanager
+from pathlib import Path
+import shutil
+import socket
+import subprocess
+import tempfile
+import time
+
+from test_team import SERVER_BIN, TestClient
+
+
+ROOT = Path(__file__).resolve().parents[1]
+
+# username password coins hp armor cannon30_cnt ammo30 laser_cnt laser_charges missiles armor_layers
+ACCOUNTS = """\
+r1 pw 5000 1000 0 1 50 1 10 4 0
+r2 pw 0 1000 0 1 0 0 0 0 0
+b1 pw 0 1000 500 1 50 0 0 0 1
+b2 pw 0 15 0 1 50 0 0 0 0
+g1 pw 0 1000 0 1 50 0 0 0 0
+d1 pw 0 0 0 1 50 0 0 0 0
+lone pw 0 1000 0 1 50 0 0 0 0
+"""
+
+
+@contextmanager
+def game_server(workdir):
+    with socket.socket() as probe:
+        probe.bind(("127.0.0.1", 0))
+        port = probe.getsockname()[1]
+    proc = subprocess.Popen([str(SERVER_BIN), str(port)], cwd=workdir,
+                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    try:
+        deadline = time.monotonic() + 3
+        while True:
+            try:
+                socket.create_connection(("127.0.0.1", port), timeout=0.5).close()
+                break
+            except OSError:
+                if proc.poll() is not None or time.monotonic() >= deadline:
+                    raise
+                time.sleep(0.05)
+        yield port
+    finally:
+        proc.terminate()
+        try:
+            proc.wait(timeout=3)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+
+
+def expect(client, command, code, *fragments):
+    resp = client.cmd(command)
+    assert resp.startswith(f"{code} "), f"[{client.name}] {command!r}: expected {code}, got {resp!r}"
+    for frag in fragments:
+        assert frag in resp, f"[{client.name}] {command!r}: {frag!r} not in {resp!r}"
+    return resp
+
+
+def notes_with(client, *fragments, prefix="210 "):
+    notes = client.drain_notifications(wait=0.25)
+    match = [n for n in notes if n.startswith(prefix) and all(f in n for f in fragments)]
+    assert match, f"[{client.name}] no notification with {fragments!r}; got {notes!r}"
+    return match
+
+
+def no_notes(client, *fragments):
+    notes = client.drain_notifications(wait=0.15)
+    bad = [n for n in notes if all(f in n for f in fragments)]
+    assert not bad, f"[{client.name}] unexpected notification {bad!r}"
+
+
+def read_ship(workdir, username):
+    for row in (workdir / "data" / "accounts.txt").read_text().splitlines():
+        parts = row.split()
+        if parts and parts[0] == username:
+            keys = ["coins", "hp", "armor", "cannon30", "ammo30", "laser", "laser_charges",
+                    "missiles", "armor_layers"]
+            return dict(zip(keys, map(int, parts[2:])))
+    raise KeyError(username)
+
+
+def run():
+    with tempfile.TemporaryDirectory() as tmp:
+        workdir = Path(tmp)
+        (workdir / "data").mkdir()
+        (workdir / "data" / "accounts.txt").write_text(ACCOUNTS, encoding="ascii")
+        shutil.copyfile(ROOT / "data" / "questions.txt", workdir / "data" / "questions.txt")
+
+        with game_server(workdir) as port:
+            names = ["r1", "r2", "b1", "b2", "g1", "d1", "lone"]
+            c = {n: TestClient(n, port) for n in names}
+            try:
+                scenario(c, workdir, port)
+            finally:
+                for cl in c.values():
+                    cl.close()
+    print("\nALL BATTLE END-TO-END TESTS PASSED!")
+
+
+def scenario(c, workdir, port):
+    r1, r2, b1, b2, g1, d1, lone = (c[n] for n in ["r1", "r2", "b1", "b2", "g1", "d1", "lone"])
+
+    # 1. Unauthenticated
+    for cmd in ["CHALLENGE_SEND Blue", "CHALLENGE_ACCEPT Red", "CHALLENGE_DECLINE Red",
+                "BATTLE_STATUS", "ATTACK b1 CANNON30"]:
+        expect(r1, cmd, 401)
+    print("[PASS] 1. Unauthenticated 401 checks")
+
+    for name, cl in c.items():
+        expect(cl, f"LOGIN {name} pw", 200)
+
+    # Build teams: Red(r1, r2), Blue(b1, b2), Green(g1), Dead(d1)
+    expect(r1, "TEAM_CREATE Red", 201)
+    expect(r1, "TEAM_INVITE r2", 200)
+    expect(r2, "TEAM_ACCEPT_INVITE Red", 200)
+    expect(b1, "TEAM_CREATE Blue", 201)
+    expect(b1, "TEAM_INVITE b2", 200)
+    expect(b2, "TEAM_ACCEPT_INVITE Blue", 200)
+    expect(g1, "TEAM_CREATE Green", 201)
+    expect(d1, "TEAM_CREATE Dead", 201)
+    for cl in c.values():
+        cl.drain_notifications()
+
+    # 2. CHALLENGE_SEND validation
+    expect(r1, "CHALLENGE_SEND", 400)
+    expect(lone, "CHALLENGE_SEND Blue", 404)
+    expect(r2, "CHALLENGE_SEND Blue", 403)
+    expect(r1, "CHALLENGE_SEND Nowhere", 404)
+    expect(r1, "CHALLENGE_SEND Red", 400)
+    expect(r1, "CHALLENGE_SEND Dead", 409, "khong con phi thuyen")
+    expect(d1, "CHALLENGE_SEND Red", 409, "khong con phi thuyen")
+    print("[PASS] 2. CHALLENGE_SEND validation (400/403/404/409)")
+
+    # 3. No match yet
+    expect(r1, "BATTLE_STATUS", 404)
+    expect(lone, "BATTLE_STATUS", 404)
+    expect(r1, "ATTACK b1 CANNON30", 409)
+    print("[PASS] 3. BATTLE_STATUS / ATTACK outside a match")
+
+    # 4. Sending a challenge + 210 push to the whole target team
+    expect(r1, "CHALLENGE_SEND Blue", 200)
+    notes_with(b1, "CHALLENGE", "Red", "CHALLENGE_ACCEPT Red")
+    notes_with(b2, "CHALLENGE", "Red")
+    expect(r1, "CHALLENGE_SEND Blue", 409, "truoc do")
+    expect(g1, "CHALLENGE_SEND Blue", 409, "loi moi thach dau khac")
+    expect(b1, "CHALLENGE_SEND Red", 409, "CHALLENGE_ACCEPT Red")
+    assert "Thach dau cho duyet: Red" in expect(b1, "TEAM_INFO", 200)
+    print("[PASS] 4. CHALLENGE_SEND + 210 push + duplicate/conflict checks")
+
+    # 5. CHALLENGE_DECLINE
+    expect(g1, "CHALLENGE_SEND Red", 200)
+    notes_with(r1, "CHALLENGE", "Green")
+    expect(r2, "CHALLENGE_DECLINE Green", 403)
+    expect(r1, "CHALLENGE_DECLINE Blue", 404)
+    expect(r1, "CHALLENGE_DECLINE", 400)
+    expect(r1, "CHALLENGE_DECLINE Green", 200)
+    notes_with(g1, "tu choi", "Red")
+    expect(r1, "CHALLENGE_DECLINE Green", 404)
+    print("[PASS] 5. CHALLENGE_DECLINE + 210 notice to challenger leader")
+
+    # 6. CHALLENGE_ACCEPT validation and match start
+    expect(b1, "CHALLENGE_ACCEPT Green", 404)
+    expect(b2, "CHALLENGE_ACCEPT Red", 403)
+    expect(b1, "CHALLENGE_ACCEPT", 400)
+    expect(b1, "CHALLENGE_ACCEPT Red", 200, "Tran #0")
+    for cl in (r1, r2, b2):
+        notes_with(cl, "BATTLE_START", "Red", "Blue")
+    lst = expect(g1, "TEAM_LIST", 200)
+    assert "DANG DAU" in lst and "Green (Leader: g1, 1/3, SAN SANG)" in lst, lst
+    assert "Thach dau cho duyet: Khong co" in expect(b1, "TEAM_INFO", 200)
+    expect(b2, "TEAM_LEAVE", 409)
+    expect(r1, "TEAM_KICK r2", 409)
+    expect(g1, "CHALLENGE_SEND Red", 409, "dang trong tran")
+    expect(r1, "CHALLENGE_SEND Green", 409)
+    expect(b1, "CHALLENGE_ACCEPT Red", 409)
+    print("[PASS] 6. CHALLENGE_ACCEPT creates match, locks both teams")
+
+    # 7. BATTLE_STATUS
+    st = expect(r2, "BATTLE_STATUS", 200, "Tran #0", "Doi 'Red' (con 2/2 tau)", "Doi 'Blue' (con 2/2 tau)")
+    assert "b1[HP 1000/1000, Armor 500]" in st and "b2[HP 15/1000, Armor 0]" in st, st
+    assert "Vu khi cua ban" in st, st
+    expect(g1, "BATTLE_STATUS", 404)
+    print("[PASS] 7. BATTLE_STATUS shows HP/Armor of both teams")
+
+    # 8. ATTACK validation
+    expect(r1, "ATTACK", 400)
+    expect(r1, "ATTACK b1", 400)
+    expect(r1, "ATTACK b1 BANANA", 400)
+    expect(r1, "ATTACK r2 CANNON30", 400, "cung doi")
+    expect(r1, "ATTACK r1 CANNON30", 400)
+    expect(r1, "ATTACK g1 CANNON30", 404)
+    expect(r1, "ATTACK ghost CANNON30", 404)
+    expect(r2, "ATTACK b1 CANNON30", 403, "Het dan")
+    expect(r2, "ATTACK b1 LASER", 403, "khong co phao laze")
+    expect(r2, "ATTACK b1 MISSILE", 403, "Het ten lua")
+    expect(g1, "ATTACK b1 CANNON30", 409)
+    print("[PASS] 8. ATTACK validation (syntax, teammates, outsiders, ammo)")
+
+    # 9. Armor absorbs damage point for point
+    resp = expect(r1, "ATTACK b1 cannon30", 200, "Dam 10", "giap hap thu 10", "HP -0",
+                  "HP 1000/1000, Armor 490", "CANNON30 con lai: 49")
+    for cl in (r2, b1, b2):
+        notes_with(cl, "BATTLE_HIT", "'r1'", "'b1'", "CANNON30")
+    no_notes(r1, "BATTLE_HIT")
+
+    expect(r1, "ATTACK b1 MISSILE", 200, "Dam 800", "giap hap thu 490", "HP -310",
+           "HP 690/1000, Armor 0", "MISSILE con lai: 3")
+    notes_with(b1, "BATTLE_HIT", "MISSILE", "HP 690/1000")
+    print("[PASS] 9. CANNON30/MISSILE damage + Armor absorption + 210 broadcast")
+
+    # 10. Destroying a ship (HP clamps at 0)
+    expect(r1, "ATTACK b2 LASER", 200, "Dam 100", "HP -15", "HP 0/1000", "DA BI HA", "LASER con lai: 9")
+    notes_with(b2, "BATTLE_HIT", "DA BI HA")
+    expect(b2, "ATTACK r1 CANNON30", 403, "da bi ha")
+    expect(r1, "ATTACK b2 CANNON30", 409, "da bi ha")
+    st = expect(b1, "BATTLE_STATUS", 200, "Doi 'Blue' (con 1/2 tau)")
+    assert "b2[HP 0/1000, Armor 0, DA BI HA]" in st, st
+    print("[PASS] 10. Ship destruction, HP floor 0, dead ships cannot fire / be hit")
+
+    # 10b. No healing mid-match: a destroyed ship must stay out of the fight
+    expect(b2, "SHIP_REPAIR 1000", 409, "trong tran dau")
+    expect(b1, "SHIP_REPAIR 10", 409, "trong tran dau")
+    expect(r1, "SHOP_BUY ARMOR_BASIC", 409, "trong tran dau")
+    expect(r1, "SHOP_BUY BANANA", 400)
+    expect(r1, "SHOP_BUY AMMO30", 200)  # resupplying ammo is still allowed
+    expect(b2, "ATTACK r1 CANNON30", 403, "da bi ha")
+    print("[PASS] 10b. SHIP_REPAIR / armor purchase blocked during a match, ammo allowed")
+
+    # 11. Counter-attack from the other team
+    expect(b1, "ATTACK r1 CANNON30", 200, "HP 990/1000")
+    notes_with(r1, "BATTLE_HIT", "'b1'", "HP 990/1000")
+    print("[PASS] 11. Counter-attack")
+
+    # 12. Victory: last enemy ship destroyed -> match ends and unlocks both teams
+    resp = expect(r1, "ATTACK b1 MISSILE", 200, "HP 0/1000", "CHIEN THANG")
+    for cl in (r1, r2, b1, b2):
+        notes_with(cl, "BATTLE_END", "Tran #0", "'Red' CHIEN THANG")
+    lst = expect(g1, "TEAM_LIST", 200)
+    assert "DANG DAU" not in lst, lst
+    expect(r1, "BATTLE_STATUS", 404)
+    expect(b1, "ATTACK r1 CANNON30", 409)
+    expect(r1, "CHALLENGE_SEND Blue", 409, "khong con phi thuyen")
+    print("[PASS] 12. Victory detection, BATTLE_END broadcast, match released")
+
+    # 13. Persistence of ship state after every shot
+    r1s, b1s, b2s = read_ship(workdir, "r1"), read_ship(workdir, "b1"), read_ship(workdir, "b2")
+    assert (r1s["hp"], r1s["ammo30"], r1s["laser_charges"], r1s["missiles"]) == (990, 99, 9, 2), r1s
+    assert (b1s["hp"], b1s["armor"], b1s["armor_layers"], b1s["ammo30"]) == (0, 0, 0, 49), b1s
+    assert b2s["hp"] == 0, b2s
+    print("[PASS] 13. Ship state persisted to accounts.txt")
+
+    # 14. Match slot reuse + repair + armor re-purchase after depletion
+    expect(r1, "CHALLENGE_SEND Green", 200)
+    g1.drain_notifications()
+    expect(g1, "CHALLENGE_ACCEPT Red", 200, "Tran #0")
+    expect(r1, "ATTACK g1 MISSILE", 200, "HP 200/1000")
+    expect(r1, "ATTACK g1 MISSILE", 200, "HP 0/1000", "CHIEN THANG")
+    notes_with(g1, "BATTLE_END", "'Red' CHIEN THANG")
+    expect(b1, "SHIP_REPAIR 1000", 403)  # b1 has 0 coins
+    expect(r1, "SHIP_REPAIR 10", 200, "HP: 1000/1000")
+    print("[PASS] 14. Match slot reused after release, post-battle repair")
+
+    # 15. Team can leave/kick again once the match has ended
+    expect(b2, "TEAM_LEAVE", 200)
+    expect(r1, "TEAM_KICK r2", 200)
+    print("[PASS] 15. Team lifecycle unlocked after match")
+    for cl in c.values():
+        cl.drain_notifications()
+
+    # 16. A disbanded challenger's invite is cancelled, even if the name is reused
+    expect(lone, "TEAM_CREATE Ghost", 201)
+    expect(lone, "CHALLENGE_SEND Red", 200)
+    notes_with(r1, "CHALLENGE", "Ghost")
+    expect(lone, "TEAM_LEAVE", 200, "giai tan")
+    notes_with(r1, "CHALLENGE", "Ghost", "bi huy")
+    assert "Thach dau cho duyet: Khong co" in expect(r1, "TEAM_INFO", 200)
+    expect(r2, "TEAM_CREATE Ghost", 201)
+    expect(r1, "CHALLENGE_ACCEPT Ghost", 404)
+    print("[PASS] 16. Challenge from a disbanded team is cancelled (no name reuse hijack)")
+
+    # 17. Cannot accept a challenge from a team with nobody online
+    expect(r2, "CHALLENGE_SEND Red", 200)
+    r1.drain_notifications()
+    expect(r2, "LOGOUT", 200)
+    expect(r1, "CHALLENGE_ACCEPT Ghost", 409, "truc tuyen")
+    expect(r2, "LOGIN r2 pw", 200)
+    expect(r1, "CHALLENGE_ACCEPT Ghost", 200)
+    r2.drain_notifications()
+    print("[PASS] 17. CHALLENGE_ACCEPT requires an online challenger")
+
+    # 18. Abrupt disconnect of a team's last online pilot -> forfeit, match released
+    r2.sock.close()
+    notes_with(r1, "BATTLE_END", "Ghost", "bo cuoc", "'Red' CHIEN THANG")
+    expect(r1, "BATTLE_STATUS", 404)
+    assert "DANG DAU" not in expect(r1, "TEAM_LIST", 200)
+    print("[PASS] 18. Abrupt disconnect -> forfeit, both teams unlocked")
+
+    # 19. LOGOUT mid-match also counts as leaving: the remaining team wins
+    r2b = TestClient("r2b", port)
+    c["r2b"] = r2b
+    expect(r2b, "LOGIN r2 pw", 200)
+    expect(r2b, "CHALLENGE_SEND Red", 200)
+    r1.drain_notifications()
+    expect(r1, "CHALLENGE_ACCEPT Ghost", 200)
+    r2b.drain_notifications()
+    expect(r1, "LOGOUT", 200)
+    notes_with(r2b, "BATTLE_END", "'Red' bo cuoc", "'Ghost' CHIEN THANG")
+    expect(r2b, "BATTLE_STATUS", 404)
+    print("[PASS] 19. LOGOUT mid-match -> forfeit")
+
+
+if __name__ == "__main__":
+    run()
