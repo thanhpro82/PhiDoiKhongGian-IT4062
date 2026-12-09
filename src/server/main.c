@@ -69,7 +69,9 @@ static int dispatch_command(GameServer *gs, ClientSession *cli, const char *line
     } else if (strcasecmp(cmd, "LOGIN") == 0) {
         cmd_login(gs, cli, arg1, arg2);
     } else if (strcasecmp(cmd, "LOGOUT") == 0) {
+        int uid = cli->user_idx;
         cmd_logout(gs, cli);
+        if (uid >= 0 && cli->user_idx < 0) battle_on_player_offline(gs, uid);
     } else if (strcasecmp(cmd, "STATUS") == 0) {
         cmd_status(gs, cli);
     } else if (strcasecmp(cmd, "TEAM_CREATE") == 0) {
@@ -303,6 +305,13 @@ int main(int argc, char *argv[]) {
                 printf("[-] Ngat ket noi %s:%d\n", cli->ip, cli->port);
                 fflush(stdout);
                 close_socket(cli->sock);
+                cli->sock = INVALID_SOCK;
+
+                /* Go dang nhap truoc, roi bao module tran dau (co the xu thua doi da bo cuoc) */
+                int uid = cli->user_idx;
+                cli->user_idx = -1;
+                cli->active_question_idx = -1;
+                if (uid >= 0) battle_on_player_offline(&g_server, uid);
 
                 int last = g_server.client_count - 1;
                 if (i - 1 < last) {

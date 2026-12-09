@@ -6,6 +6,7 @@
 
 #include "team.h"
 #include "auth.h"
+#include "battle.h"
 #include <stdarg.h>
 #include <stdio.h>
 #include <string.h>
@@ -680,6 +681,7 @@ void cmd_team_leave(GameServer *gs, ClientSession *cli) {
     u->team_id = -1;
 
     if (t->member_count <= 0) {
+        battle_on_team_disband(gs, tid);
         memset(t, 0, sizeof(Team));
         t->active = 0;
         t->match_id = -1;
