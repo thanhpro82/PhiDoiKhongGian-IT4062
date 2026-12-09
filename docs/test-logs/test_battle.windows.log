@@ -1,0 +1,26 @@
+# Run at 2026-12-09T12:42:33 on Windows 11 (AMD64), Python 3.13.11
+# Suite: Challenge & battle (issues #9, #10)
+# Result: PASSED in 8.5s
+
+[PASS] 1. Unauthenticated 401 checks
+[PASS] 2. CHALLENGE_SEND validation (400/403/404/409)
+[PASS] 3. BATTLE_STATUS / ATTACK outside a match
+[PASS] 4. CHALLENGE_SEND + 210 push + duplicate/conflict checks
+[PASS] 5. CHALLENGE_DECLINE + 210 notice to challenger leader
+[PASS] 6. CHALLENGE_ACCEPT creates match, locks both teams
+[PASS] 7. BATTLE_STATUS shows HP/Armor of both teams
+[PASS] 8. ATTACK validation (syntax, teammates, outsiders, ammo)
+[PASS] 9. CANNON30/MISSILE damage + Armor absorption + 210 broadcast
+[PASS] 10. Ship destruction, HP floor 0, dead ships cannot fire / be hit
+[PASS] 10b. SHIP_REPAIR / armor purchase blocked during a match, ammo allowed
+[PASS] 11. Counter-attack
+[PASS] 12. Victory detection, BATTLE_END broadcast, match released
+[PASS] 13. Ship state persisted to accounts.txt
+[PASS] 14. Match slot reused after release, post-battle repair
+[PASS] 15. Team lifecycle unlocked after match
+[PASS] 16. Challenge from a disbanded team is cancelled (no name reuse hijack)
+[PASS] 17. CHALLENGE_ACCEPT requires an online challenger
+[PASS] 18. Abrupt disconnect -> forfeit, both teams unlocked
+[PASS] 19. LOGOUT mid-match -> forfeit
+
+ALL BATTLE END-TO-END TESTS PASSED!

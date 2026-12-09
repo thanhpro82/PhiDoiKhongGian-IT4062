@@ -17,12 +17,17 @@ Giao thức chạy trên **TCP**, định dạng dòng văn bản kết thúc b�
 | `404` | Không tìm thấy tài khoản / đội / mục tiêu / rương |
 | `409` | Xung đột trạng thái (tài khoản đã tồn tại, đã có đội, đội đã đầy, đang chiến đấu) |
 
+### Quy tắc khung dòng & kết nối
+- Mỗi lệnh là 1 dòng kết thúc bằng `\n` (chấp nhận `\r\n`), tối đa **2046 byte** (không tính `\r\n`). Dòng dài hơn bị bỏ qua **toàn bộ** và Server trả `400 Dong lenh qua dai!`; dòng chứa byte `NUL` bị trả `400`.
+- Một dòng phản hồi của Server dài tối đa **8192 byte** (`MAX_RESPONSE_LEN`), các trường cách nhau bởi ` | `.
+- Client không đọc dữ liệu (hoặc đọc quá chậm: Server phải chờ gửi quá 500 ms trong một vòng `poll()`) sẽ bị Server ngắt kết nối để không ảnh hưởng người chơi khác. Server bật TCP keepalive để phát hiện kết nối chết.
+
 ---
 
 ## 2. Danh sách lệnh Client → Server
 
 ### 2.1. Xác thực (Auth)
-- `REGISTER <username> <password>` — Đăng ký tài khoản mới
+- `REGISTER <username> <password>` — Đăng ký tài khoản mới (username 1–31 ký tự gồm chữ, số, `_`, `-`, `.`; password 1–31 ký tự không có khoảng trắng — sai quy tắc → `400`)
 - `LOGIN <username> <password>` — Đăng nhập
 - `LOGOUT` — Đăng xuất
 - `STATUS` — Xem thông tin tàu (HP, Armor, Coin, vũ khí, đội hiện tại)
@@ -38,6 +43,8 @@ Giao thức chạy trên **TCP**, định dạng dòng văn bản kết thúc b�
 - `TEAM_APPROVE <username>` — *(Đội trưởng)* Phê duyệt đề nghị gia nhập của `<username>`
 - `TEAM_KICK <username>` — *(Đội trưởng)* Xóa `<username>` khỏi đội
 - `TEAM_LEAVE` — Rời khỏi đội hiện tại
+
+> Khi Đội trưởng rời đội, quyền được chuyển cho thành viên **đang trực tuyến** đầu tiên (nếu không ai trực tuyến: thành viên đầu tiên). Khi Đội trưởng mất kết nối / đăng xuất mà còn thành viên trực tuyến, quyền cũng được chuyển và cả đội nhận thông báo `210`. Khi một thành viên đăng nhập lại mà Đội trưởng đang ngoại tuyến, người vừa đăng nhập trở thành Đội trưởng.
 
 ### 2.3. Rương kho báu & Câu hỏi (Chest / Quiz)
 - `CHEST_OPEN <BRONZE|SILVER|GOLD>` — Mở rương tương ứng, Server trả về câu hỏi:

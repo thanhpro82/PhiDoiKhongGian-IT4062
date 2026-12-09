@@ -16,4 +16,12 @@ void cmd_team_approve(GameServer *gs, ClientSession *cli, const char *target_use
 void cmd_team_kick(GameServer *gs, ClientSession *cli, const char *target_user);
 void cmd_team_leave(GameServer *gs, ClientSession *cli);
 
+/* Goi khi nguoi choi user_idx roi mang (LOGOUT / mat ket noi): neu ho la Doi truong va doi
+ * con thanh vien truc tuyen, quyen Doi truong duoc chuyen cho thanh vien truc tuyen dau tien. */
+void team_on_player_offline(GameServer *gs, int user_idx);
+
+/* Goi sau khi nguoi choi user_idx dang nhap: neu Doi truong cua doi ho dang ngoai tuyen,
+ * nguoi vua dang nhap tiep quan quyen Doi truong (tranh doi bi "mat" Doi truong). */
+void team_on_player_online(GameServer *gs, int user_idx);
+
 #endif /* TEAM_H */

@@ -1,0 +1,10 @@
+# Run at 2026-12-09T05:40:24 on Linux 6.6.87.2-microsoft-standard-WSL2 (x86_64), Python 3.12.3
+# Suite: Chest & shop (issues #7, #8)
+# Result: PASSED in 0.2s
+
+Economy end-to-end tests passed.
+
+--- stderr ---
+Khong the luu file accounts.txt: Is a directory
+Khong the luu file accounts.txt: Is a directory
+Khong the luu file accounts.txt: Is a directory

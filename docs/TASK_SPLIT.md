@@ -2,6 +2,20 @@
 
 Project đã được khởi tạo sẵn phần **hạ tầng dùng chung** (`Makefile`, `common/`, `docs/PROTOCOL.md`, `src/server/main.c`, `src/client/main.c` và module mẫu `src/server/auth.c`) để cả 3 thành viên có thể biên dịch, chạy server/client, đăng nhập và phát triển song song trên các file riêng biệt mà **không bị xung đột code (merge conflict)**.
 
+## Trạng thái hoàn thành
+
+| Issue | Nội dung | Phụ trách | File chính | Trạng thái |
+|---|---|---|---|---|
+| #5 | Vòng đời đội chơi (tạo, tra cứu, rời đội) | Thành (TV1) | `src/server/team.c` | ✅ Hoàn thành (PR #11) |
+| #6 | Tuyển quân & quyền Đội trưởng | Thành (TV1) | `src/server/team.c` | ✅ Hoàn thành (PR #11) |
+| #7 | Rương kho báu & ngân hàng câu hỏi | Khải (TV2) | `src/server/chest.c`, `data/questions.txt` | ✅ Hoàn thành |
+| #8 | Cửa hàng trang bị & sửa chữa tàu | Khải (TV2) | `src/server/shop.c` | ✅ Hoàn thành |
+| #9 | Thách đấu đội & quản lý trận đấu | Khánh (TV3) | `src/server/battle.c` | ✅ Hoàn thành |
+| #10 | Cơ chế chiến đấu & phân định thắng/thua | Khánh (TV3) | `src/server/battle.c` | ✅ Hoàn thành |
+| #4 | Tích hợp, kiểm thử end-to-end & demo | Cả nhóm | `src/client/main.c`, `tests/`, `docs/DEMO.md` | ✅ Hoàn thành |
+
+Chạy `make test` để kiểm chứng toàn bộ (log ở `docs/test-logs/`).
+
 ---
 
 ## Thành viên 1 — Hạ tầng mạng, Xác thực & Quản lý Đội chơi

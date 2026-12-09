@@ -107,6 +107,26 @@ static void notify_team_except(GameServer *gs, int team_id,
     }
 }
 
+static int team_member_online(const GameServer *gs, const char *username) {
+    int uid = auth_find_user(gs, username);
+    if (uid < 0) return 0;
+    for (int i = 0; i < gs->client_count; ++i) {
+        if (gs->clients[i].user_idx == uid) return 1;
+    }
+    return 0;
+}
+
+/* Chon nguoi ke nhiem Doi truong: uu tien thanh vien dang truc tuyen (khac `exclude`) */
+static const char *team_pick_successor(const GameServer *gs, const Team *t, const char *exclude) {
+    const char *fallback = NULL;
+    for (int i = 0; i < t->member_count; ++i) {
+        if (exclude && strcmp(t->members[i], exclude) == 0) continue;
+        if (team_member_online(gs, t->members[i])) return t->members[i];
+        if (!fallback) fallback = t->members[i];
+    }
+    return fallback;
+}
+
 static void append_fmt(char *buf, size_t buf_size, size_t *pos, const char *fmt, ...) {
     if (*pos >= buf_size - 1) return;
     va_list args;
@@ -207,7 +227,8 @@ void cmd_team_list(GameServer *gs, ClientSession *cli) {
         return;
     }
 
-    char resp[BUFF_SIZE];
+    /* Du cho MAX_TEAMS doi voi ten doi & ten doi truong dai toi da */
+    char resp[MAX_RESPONSE_LEN];
     size_t pos = 0;
     resp[0] = '\0';
     append_fmt(resp, sizeof(resp) - 1, &pos, "200 TEAM_LIST (%d doi)", active_cnt);
@@ -696,7 +717,7 @@ void cmd_team_leave(GameServer *gs, ClientSession *cli) {
     }
 
     if (was_leader) {
-        strncpy(t->leader, t->members[0], NAME_LEN - 1);
+        strncpy(t->leader, team_pick_successor(gs, t, NULL), NAME_LEN - 1);
         t->leader[NAME_LEN - 1] = '\0';
 
         char note[256];
@@ -721,4 +742,49 @@ void cmd_team_leave(GameServer *gs, ClientSession *cli) {
         snprintf(resp, sizeof(resp), "200 Ban da roi khoi doi '%s'.\n", team_name);
         send_to_client(cli, resp);
     }
+}
+
+void team_on_player_offline(GameServer *gs, int user_idx) {
+    if (user_idx < 0 || user_idx >= gs->user_count) return;
+    const User *u = &gs->users[user_idx];
+    int tid = u->team_id;
+    if (tid < 0 || tid >= MAX_TEAMS || !gs->teams[tid].active) return;
+
+    Team *t = &gs->teams[tid];
+    if (!team_is_leader(t, u->username)) return;
+
+    /* Chi chuyen quyen khi co thanh vien khac dang truc tuyen de tiep quan */
+    const char *next = team_pick_successor(gs, t, u->username);
+    if (!next || !team_member_online(gs, next)) return;
+
+    strncpy(t->leader, next, NAME_LEN - 1);
+    t->leader[NAME_LEN - 1] = '\0';
+
+    char note[256];
+    snprintf(note, sizeof(note),
+             "210 Doi truong '%s' da roi mang. '%s' tro thanh Doi truong moi cua doi '%s'.\n",
+             u->username, t->leader, t->name);
+    notify_team(gs, tid, note);
+}
+
+void team_on_player_online(GameServer *gs, int user_idx) {
+    if (user_idx < 0 || user_idx >= gs->user_count) return;
+    const User *u = &gs->users[user_idx];
+    int tid = u->team_id;
+    if (tid < 0 || tid >= MAX_TEAMS || !gs->teams[tid].active) return;
+
+    Team *t = &gs->teams[tid];
+    if (team_is_leader(t, u->username) || team_member_online(gs, t->leader)) return;
+
+    char old_leader[NAME_LEN];
+    strncpy(old_leader, t->leader, NAME_LEN - 1);
+    old_leader[NAME_LEN - 1] = '\0';
+    strncpy(t->leader, u->username, NAME_LEN - 1);
+    t->leader[NAME_LEN - 1] = '\0';
+
+    char note[256];
+    snprintf(note, sizeof(note),
+             "210 Doi truong '%s' dang ngoai tuyen. '%s' tro thanh Doi truong moi cua doi '%s'.\n",
+             old_leader, t->leader, t->name);
+    notify_team(gs, tid, note);
 }

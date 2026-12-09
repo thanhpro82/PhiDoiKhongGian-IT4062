@@ -1,4 +1,5 @@
 #include "auth.h"
+#include <ctype.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -82,9 +83,39 @@ int auth_save_accounts(const GameServer *gs) {
     return 0;
 }
 
+/* Ten dang nhap: 1-31 ky tu, chi gom chu, so, '_', '-', '.' (an toan cho file & giao thuc) */
+static int auth_valid_username(const char *s) {
+    size_t len = strlen(s);
+    if (len == 0 || len >= NAME_LEN) return 0;
+    for (size_t i = 0; i < len; ++i) {
+        unsigned char c = (unsigned char)s[i];
+        if (!isalnum(c) && c != '_' && c != '-' && c != '.') return 0;
+    }
+    return 1;
+}
+
+/* Mat khau: 1-31 ky tu ASCII in duoc, khong chua khoang trang */
+static int auth_valid_password(const char *s) {
+    size_t len = strlen(s);
+    if (len == 0 || len >= NAME_LEN) return 0;
+    for (size_t i = 0; i < len; ++i) {
+        unsigned char c = (unsigned char)s[i];
+        if (c < 0x21 || c > 0x7e) return 0;
+    }
+    return 1;
+}
+
 void cmd_register(GameServer *gs, ClientSession *cli, const char *user, const char *pass) {
     if (!user[0] || !pass[0]) {
         send_to_client(cli, "400 Cu phap: REGISTER <username> <password>\n");
+        return;
+    }
+    if (!auth_valid_username(user)) {
+        send_to_client(cli, "400 Ten dang nhap chi gom chu, so, '_', '-', '.' (toi da 31 ky tu)!\n");
+        return;
+    }
+    if (!auth_valid_password(pass)) {
+        send_to_client(cli, "400 Mat khau phai co 1-31 ky tu, khong chua khoang trang!\n");
         return;
     }
     if (auth_find_user(gs, user) >= 0) {

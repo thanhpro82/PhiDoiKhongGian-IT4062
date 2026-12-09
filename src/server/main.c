@@ -23,17 +23,59 @@
 
 static GameServer g_server;
 
+/*
+ * Tong thoi gian toi da (ms) Server chiu cho 1 client "nhan" du lieu trong 1 vong poll().
+ * Client khong doc (hoac doc nho giot) vuot qua ngan sach nay se bi ngat ket noi, nen 1 client
+ * xau khong the lam cham nhung nguoi choi khac qua SEND_STALL_BUDGET_MS moi vong lap.
+ */
+#define SEND_STALL_BUDGET_MS 500
+
+static long long now_ms(void) {
+#ifdef _WIN32
+    return (long long)GetTickCount64();
+#else
+    struct timespec ts;
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    return (long long)ts.tv_sec * 1000 + ts.tv_nsec / 1000000;
+#endif
+}
+
+/*
+ * Gui toan bo thong diep toi client. Socket o che do non-blocking: neu bo dem gui day thi cho
+ * POLLOUT, nhung tong thoi gian cho cua client trong vong poll() hien tai khong vuot qua
+ * SEND_STALL_BUDGET_MS. Het ngan sach hoac loi -> danh dau `closing` de vong lap chinh ngat.
+ */
 int send_to_client(ClientSession *cli, const char *msg) {
-    if (!cli || !IS_VALIDSOCKET(cli->sock)) return 0;
+    if (!cli || cli->closing || !IS_VALIDSOCKET(cli->sock)) return 0;
     int len = (int)strlen(msg);
     int total = 0;
     while (total < len) {
         int s = send(cli->sock, msg + total, len - total, 0);
-        if (s <= 0) {
-            if (s < 0 && is_wouldblock()) continue;
-            return 0;
+        if (s > 0) {
+            total += s;
+            continue;
         }
-        total += s;
+        if (s < 0 && is_wouldblock()) {
+            long remaining = SEND_STALL_BUDGET_MS - cli->send_wait_ms;
+            if (remaining > 0) {
+                struct pollfd pfd;
+                pfd.fd = cli->sock;
+                pfd.events = POLLOUT;
+                pfd.revents = 0;
+                long long t0 = now_ms();
+                int ready = poll(&pfd, 1, (int)remaining);
+                cli->send_wait_ms += (long)(now_ms() - t0);
+                if (ready > 0 && (pfd.revents & POLLOUT)) continue;
+#ifndef _WIN32
+                if (ready < 0 && errno == EINTR) continue;
+#endif
+            }
+            printf("[!] Client %s:%d khong nhan du lieu kip thoi, se ngat ket noi.\n",
+                   cli->ip, cli->port);
+            fflush(stdout);
+        }
+        cli->closing = 1;
+        return 0;
     }
     return 1;
 }
@@ -67,11 +109,16 @@ static int dispatch_command(GameServer *gs, ClientSession *cli, const char *line
     if (strcasecmp(cmd, "REGISTER") == 0) {
         cmd_register(gs, cli, arg1, arg2);
     } else if (strcasecmp(cmd, "LOGIN") == 0) {
+        int was_logged_in = cli->user_idx >= 0;
         cmd_login(gs, cli, arg1, arg2);
+        if (!was_logged_in && cli->user_idx >= 0) team_on_player_online(gs, cli->user_idx);
     } else if (strcasecmp(cmd, "LOGOUT") == 0) {
         int uid = cli->user_idx;
         cmd_logout(gs, cli);
-        if (uid >= 0 && cli->user_idx < 0) battle_on_player_offline(gs, uid);
+        if (uid >= 0 && cli->user_idx < 0) {
+            team_on_player_offline(gs, uid);
+            battle_on_player_offline(gs, uid);
+        }
     } else if (strcasecmp(cmd, "STATUS") == 0) {
         cmd_status(gs, cli);
     } else if (strcasecmp(cmd, "TEAM_CREATE") == 0) {
@@ -126,11 +173,19 @@ static int dispatch_command(GameServer *gs, ClientSession *cli, const char *line
     return 0;
 }
 
+/*
+ * Doc du lieu tu client va xu ly tung dong lenh hoan chinh (ket thuc bang '\n').
+ * - Dong dai hon BUFF_SIZE - 2 byte bi bo qua TOAN BO (tra ve 400), khong de phan duoi
+ *   cua dong bi hieu nham thanh 1 lenh moi.
+ * - Dong chua byte NUL bi tu choi (400) thay vi lam ket phien.
+ * Tra ve -1 neu client can bi ngat ket noi (dong ket noi, loi, hoac QUIT).
+ */
 static int handle_client_read(GameServer *gs, ClientSession *cli) {
-    int avail = BUFF_SIZE - 1 - cli->recv_len;
+    int avail = BUFF_SIZE - cli->recv_len;
     if (avail <= 0) {
         cli->recv_len = 0;
-        avail = BUFF_SIZE - 1;
+        cli->discarding = 1;
+        avail = BUFF_SIZE;
     }
 
     int r = recv(cli->sock, cli->recv_buf + cli->recv_len, avail, 0);
@@ -139,27 +194,42 @@ static int handle_client_read(GameServer *gs, ClientSession *cli) {
         if (is_wouldblock()) return 0;
         return -1;
     }
-
     cli->recv_len += r;
-    cli->recv_buf[cli->recv_len] = '\0';
 
-    char *nl;
-    while ((nl = strchr(cli->recv_buf, '\n')) != NULL) {
-        *nl = '\0';
-        char cmd_line[BUFF_SIZE];
-        strncpy(cmd_line, cli->recv_buf, sizeof(cmd_line) - 1);
-        cmd_line[sizeof(cmd_line) - 1] = '\0';
-
-        int consumed = (int)(nl - cli->recv_buf) + 1;
-        cli->recv_len -= consumed;
-        memmove(cli->recv_buf, nl + 1, cli->recv_len);
-        cli->recv_buf[cli->recv_len] = '\0';
-
-        size_t clen = strlen(cmd_line);
-        if (clen > 0 && cmd_line[clen - 1] == '\r') {
-            cmd_line[clen - 1] = '\0';
+    while (cli->recv_len > 0 && !cli->closing) {
+        char *nl = memchr(cli->recv_buf, '\n', (size_t)cli->recv_len);
+        if (!nl) {
+            if (cli->recv_len >= BUFF_SIZE) {
+                /* Bo dem day ma chua gap '\n': bo qua phan con lai cua dong nay */
+                if (!cli->discarding) {
+                    send_to_client(cli, "400 Dong lenh qua dai!\n");
+                }
+                cli->discarding = 1;
+                cli->recv_len = 0;
+            }
+            break;
         }
-        if (strlen(cmd_line) == 0) continue;
+
+        int line_len = (int)(nl - cli->recv_buf);
+        char cmd_line[BUFF_SIZE];
+        memcpy(cmd_line, cli->recv_buf, (size_t)line_len);
+        cmd_line[line_len] = '\0';
+        cli->recv_len -= line_len + 1;
+        memmove(cli->recv_buf, nl + 1, (size_t)cli->recv_len);
+
+        if (cli->discarding) {
+            /* Day la phan cuoi cua 1 dong qua dai da bao loi truoc do */
+            cli->discarding = 0;
+            continue;
+        }
+        if (line_len > 0 && cmd_line[line_len - 1] == '\r') {
+            cmd_line[--line_len] = '\0';
+        }
+        if (line_len == 0) continue;
+        if (memchr(cmd_line, '\0', (size_t)line_len)) {
+            send_to_client(cli, "400 Dong lenh chua ky tu khong hop le!\n");
+            continue;
+        }
 
         printf("[CMD %s:%d] %s\n", cli->ip, cli->port, cmd_line);
         fflush(stdout);
@@ -169,6 +239,55 @@ static int handle_client_read(GameServer *gs, ClientSession *cli) {
         }
     }
     return 0;
+}
+
+/* Bat TCP keepalive de phat hien ket noi "chet" (mat mang khong co FIN/RST) */
+static void enable_keepalive(socket_t sock) {
+    int on = 1;
+    setsockopt(sock, SOL_SOCKET, SO_KEEPALIVE, (const char *)&on, sizeof(on));
+#ifdef _WIN32
+    struct tcp_keepalive ka;
+    DWORD returned = 0;
+    ka.onoff = 1;
+    ka.keepalivetime = 30000;       /* 30s khong co du lieu -> bat dau tham do */
+    ka.keepaliveinterval = 5000;    /* tham do moi 5s */
+    WSAIoctl(sock, SIO_KEEPALIVE_VALS, &ka, sizeof(ka), NULL, 0, &returned, NULL, NULL);
+#else
+    #if defined(TCP_KEEPIDLE) && defined(TCP_KEEPINTVL) && defined(TCP_KEEPCNT)
+    int idle = 30, intvl = 5, cnt = 3;
+    setsockopt(sock, IPPROTO_TCP, TCP_KEEPIDLE, &idle, sizeof(idle));
+    setsockopt(sock, IPPROTO_TCP, TCP_KEEPINTVL, &intvl, sizeof(intvl));
+    setsockopt(sock, IPPROTO_TCP, TCP_KEEPCNT, &cnt, sizeof(cnt));
+    #endif
+#endif
+}
+
+/*
+ * Ngat ket noi phien thu idx: dong socket, go dang nhap, bao module Doi & Tran dau
+ * (chuyen quyen Doi truong / xu thua doi bo cuoc), roi thu gon mang clients[] & fds[].
+ */
+static void drop_client(int idx, struct pollfd *fds) {
+    ClientSession *cli = &g_server.clients[idx];
+    printf("[-] Ngat ket noi %s:%d\n", cli->ip, cli->port);
+    fflush(stdout);
+    close_socket(cli->sock);
+    cli->sock = INVALID_SOCK;
+    cli->closing = 1;
+
+    int uid = cli->user_idx;
+    cli->user_idx = -1;
+    cli->active_question_idx = -1;
+    if (uid >= 0) {
+        team_on_player_offline(&g_server, uid);
+        battle_on_player_offline(&g_server, uid);
+    }
+
+    int last = g_server.client_count - 1;
+    if (idx < last) {
+        g_server.clients[idx] = g_server.clients[last];
+        fds[idx + 1] = fds[last + 1];
+    }
+    g_server.client_count--;
 }
 
 int main(int argc, char *argv[]) {
@@ -248,6 +367,11 @@ int main(int argc, char *argv[]) {
             break;
         }
 
+        /* Moi vong poll(), moi client duoc cap lai ngan sach cho gui du lieu */
+        for (int k = 0; k < g_server.client_count; ++k) {
+            g_server.clients[k].send_wait_ms = 0;
+        }
+
         /* 1. Chap nhan ket noi moi */
         if (fds[0].revents & POLLIN) {
             while (1) {
@@ -262,6 +386,7 @@ int main(int argc, char *argv[]) {
                 }
 
                 set_nonblocking(csock);
+                enable_keepalive(csock);
                 int idx = g_server.client_count++;
                 ClientSession *cli = &g_server.clients[idx];
                 memset(cli, 0, sizeof(ClientSession));
@@ -283,45 +408,37 @@ int main(int argc, char *argv[]) {
             }
         }
 
-        /* 2. Xu ly du lieu tu cac client */
+        /* 2. Xu ly du lieu tu cac client (chi danh dau `closing`, chua thu gon mang) */
         for (int i = 1; i <= g_server.client_count; ++i) {
             short rev = fds[i].revents;
-            if (rev == 0) continue;
-
+            fds[i].revents = 0;
             ClientSession *cli = &g_server.clients[i - 1];
-            int drop = 0;
+            if (rev == 0 || cli->closing) continue;
 
             if (rev & (POLLERR | POLLNVAL)) {
-                drop = 1;
+                cli->closing = 1;
             } else if (rev & POLLIN) {
                 if (handle_client_read(&g_server, cli) < 0) {
-                    drop = 1;
+                    cli->closing = 1;
                 }
             } else if (rev & POLLHUP) {
-                drop = 1;
-            }
-
-            if (drop) {
-                printf("[-] Ngat ket noi %s:%d\n", cli->ip, cli->port);
-                fflush(stdout);
-                close_socket(cli->sock);
-                cli->sock = INVALID_SOCK;
-
-                /* Go dang nhap truoc, roi bao module tran dau (co the xu thua doi da bo cuoc) */
-                int uid = cli->user_idx;
-                cli->user_idx = -1;
-                cli->active_question_idx = -1;
-                if (uid >= 0) battle_on_player_offline(&g_server, uid);
-
-                int last = g_server.client_count - 1;
-                if (i - 1 < last) {
-                    g_server.clients[i - 1] = g_server.clients[last];
-                    fds[i] = fds[last + 1];
-                }
-                g_server.client_count--;
-                i--;
+                cli->closing = 1;
             }
         }
+
+        /* 3. Ngat cac phien bi danh dau. Viec ngat 1 phien co the gui thong bao lam phien
+         *    khac bi danh dau (client khong doc du lieu) -> lap lai cho toi khi het. */
+        int swept;
+        do {
+            swept = 0;
+            for (int k = 0; k < g_server.client_count; ++k) {
+                if (g_server.clients[k].closing) {
+                    drop_client(k, fds);
+                    swept = 1;
+                    break;
+                }
+            }
+        } while (swept);
     }
 
     for (int i = 0; i < g_server.client_count; ++i) {
