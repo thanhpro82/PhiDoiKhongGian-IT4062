@@ -57,6 +57,7 @@ PhiDoiKhongGian-IT4062/
   - Rương Đồng (`BRONZE`): `+100 coin`
   - Rương Bạc (`SILVER`): `+500 coin`
   - Rương Vàng (`GOLD`): `+2000 coin`
+  - Mỗi lúc chỉ có 1 câu hỏi đang mở: phải trả lời trước khi mở rương khác (chống đổi câu hỏi). Trả lời sai thì mất rương.
 - **Cửa hàng & Sửa chữa:**
   - Đạn pháo tự động 30mm: `100 coin / thùng 50 viên`
   - Pháo laze (`Dam = 100`): `1000 coin / khẩu`
@@ -70,6 +71,8 @@ PhiDoiKhongGian-IT4062/
   - Mỗi lệnh `ATTACK` bắn 1 phát: `CANNON30` tốn 1 viên đạn, `LASER` tốn 1 lần bắn nguồn laze, `MISSILE` tốn 1 quả tên lửa.
   - 1 điểm `Armor` hấp thụ (và bị tiêu hao) 1 điểm `Dam`; sát thương dư trừ vào `HP` (không âm).
   - Phi thuyền `HP == 0` bị hạ: không thể bắn và không bị nhắm bắn. Đội nào bị hạ toàn bộ phi thuyền trước sẽ **thua cuộc**.
+  - **Thưởng chiến thắng:** hạ toàn bộ đối phương → **mỗi thành viên** đội thắng nhận **+1000 coin**. Thắng do đối phương bỏ cuộc / đầu hàng không có thưởng.
+  - Đội trưởng có thể **đầu hàng** (`BATTLE_SURRENDER`) để kết thúc trận sớm.
   - Trong trận không được sửa tàu hoặc lắp giáp (vẫn được mua đạn / vũ khí để tiếp tế).
   - Toàn bộ phi công một đội mất kết nối / đăng xuất giữa trận → đội đó bị xử **bỏ cuộc**.
   - Kết quả mỗi phát bắn được thông báo realtime (`210`) cho cả 2 đội và lưu vào `data/accounts.txt`.
@@ -105,6 +108,7 @@ Tài khoản mẫu: `pilot1` … `pilot6`, mật khẩu `123456` (500 coin mỗi
 
 ## 4. Demo & Kiểm thử
 
+- **Báo cáo chi tiết đồ án:** [docs/BAO_CAO.md](docs/BAO_CAO.md) – kiến trúc, giao thức, luật chơi chốt, cài đặt, kiểm thử.
 - **Kịch bản demo từng bước:** [docs/DEMO.md](docs/DEMO.md) – 2 đội × 3 phi công, toàn bộ chức năng và tình huống mất kết nối giữa trận.
 - **Kiểm thử tự động:** `make test` chạy 5 bộ test qua TCP thật (mỗi bộ khởi động server trên bản sao tạm của `data/` và cổng ngẫu nhiên, không làm thay đổi dữ liệu repo):
 
@@ -112,7 +116,7 @@ Tài khoản mẫu: `pilot1` … `pilot6`, mật khẩu `123456` (500 coin mỗi
 |---|---|
 | `test_team.py` | 9 lệnh quản lý đội, thông báo `210`, các trường hợp biên |
 | `test_economy.py` | 3 loại rương, 6 vật phẩm, giới hạn slot, thiếu coin, sửa tàu, lỗi ghi file |
-| `test_battle.py` | Thách đấu, công thức Armor/HP, 3 loại vũ khí, thắng/thua, bỏ cuộc khi mất kết nối |
+| `test_battle.py` | Thách đấu, công thức Armor/HP, 3 loại vũ khí, thắng/thua, thưởng chiến thắng, đầu hàng, bỏ cuộc khi mất kết nối |
 | `test_client.py` | Điều khiển client CLI thật qua stdin/stdout |
 | `test_e2e.py` | Kịch bản tích hợp 3 vs 3 đầy đủ, mất kết nối giữa trận, dữ liệu phân mảnh, 60 kết nối đồng thời |
 

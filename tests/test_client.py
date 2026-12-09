@@ -100,7 +100,7 @@ def run():
 
                 assert leader.cmd("TEAM_INVITE cli").startswith("200 ")
                 time.sleep(0.2)
-                client.send("22")
+                client.send("23")
                 client.wait_for("TEAM_ACCEPT_INVITE Alpha")
                 print("[PASS] 2. Push notification (210) is displayed")
 
@@ -127,6 +127,12 @@ def run():
                 client.send("abc")
                 client.wait_for("1/3 lan nhap sai")
                 print("[PASS] 6. Local validation of arguments and menu choices")
+
+                client.send("22", "no")
+                client.wait_for("Da huy lenh dau hang")
+                client.send("22", "yes")
+                client.wait_for("409 Doi ban hien khong trong tran dau")
+                print("[PASS] 6b. Surrender menu asks for confirmation before sending")
 
                 client.send("4")
                 client.wait_for("Coins: 100")

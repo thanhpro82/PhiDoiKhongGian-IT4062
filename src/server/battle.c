@@ -12,11 +12,15 @@
  *     Khi Armor ve 0, so lop giap duoc reset de phi cong co the mua lai giap.
  *   - Phi thuyen HP == 0 la "da bi ha": khong the ban va khong the bi nham ban.
  *   - Doi nao bi ha toan bo phi thuyen truoc se thua; tran dau duoc giai phong (match_id = -1).
+ *   - Doi thang (ha toan bo doi phuong) duoc thuong REWARD_BATTLE_WIN coin cho MOI thanh vien.
+ *     Thang do doi phuong roi mang / dau hang (BATTLE_SURRENDER) khong duoc thuong.
+ *   - Doi truong co the dau hang (BATTLE_SURRENDER): doi phuong thang ngay lap tuc.
  */
 
 #include "battle.h"
 #include "auth.h"
 #include "team.h"
+#include <limits.h>
 #include <stdarg.h>
 #include <stdio.h>
 #include <string.h>
@@ -657,15 +661,35 @@ void cmd_attack(GameServer *gs, ClientSession *cli, const char *target_user, con
     Ship tgt_prev = target->ship;
     u->ship = my_ship;
     target->ship = tgt_ship;
-    if (!auth_save_accounts(gs)) {
-        u->ship = my_prev;
-        target->ship = tgt_prev;
-        send_to_client(cli, "500 Khong the luu ket qua tran dau. Vui long thu lai.\n");
-        return;
-    }
 
     int destroyed = (tgt_ship.hp <= 0);
     int enemy_alive = team_alive_count(gs, opp_tid);
+
+    /* Chien thang bang cach ha toan bo doi phuong -> thuong coin cho moi thanh vien doi thang.
+     * Cong thuong cung luc voi ket qua phat ban de chi can 1 lan luu file (nguyen tu). */
+    int winner_uid[MAX_TEAM_MEMBERS];
+    int winner_prev_coins[MAX_TEAM_MEMBERS];
+    int winner_count = 0;
+    if (enemy_alive == 0) {
+        const Team *mine = &gs->teams[my_tid];
+        for (int i = 0; i < mine->member_count && winner_count < MAX_TEAM_MEMBERS; ++i) {
+            int uid = auth_find_user(gs, mine->members[i]);
+            if (uid < 0) continue;
+            User *m = &gs->users[uid];
+            winner_uid[winner_count] = uid;
+            winner_prev_coins[winner_count] = m->coins;
+            winner_count++;
+            m->coins = (m->coins > INT_MAX - REWARD_BATTLE_WIN) ? INT_MAX : m->coins + REWARD_BATTLE_WIN;
+        }
+    }
+
+    if (!auth_save_accounts(gs)) {
+        u->ship = my_prev;
+        target->ship = tgt_prev;
+        for (int i = 0; i < winner_count; ++i) gs->users[winner_uid[i]].coins = winner_prev_coins[i];
+        send_to_client(cli, "500 Khong the luu ket qua tran dau. Vui long thu lai.\n");
+        return;
+    }
 
     /* Phan hoi cho nguoi ban */
     size_t pos = 0;
@@ -680,7 +704,9 @@ void cmd_attack(GameServer *gs, ClientSession *cli, const char *target_user, con
         append_fmt(resp, sizeof(resp) - 1, &pos, " | Phi thuyen '%s' DA BI HA!", target->username);
     }
     if (enemy_alive == 0) {
-        append_fmt(resp, sizeof(resp) - 1, &pos, " | TRAN DAU KET THUC: Doi ban CHIEN THANG!");
+        append_fmt(resp, sizeof(resp) - 1, &pos,
+                   " | TRAN DAU KET THUC: Doi ban CHIEN THANG! Thuong +%d coin (So du: %d)",
+                   REWARD_BATTLE_WIN, u->coins);
     }
     resp[pos++] = '\n';
     resp[pos] = '\0';
@@ -706,8 +732,49 @@ void cmd_attack(GameServer *gs, ClientSession *cli, const char *target_user, con
         char announce[320];
         snprintf(announce, sizeof(announce),
                  "210 BATTLE_END | Tran #%d ket thuc: Doi '%s' CHIEN THANG! "
-                 "Toan bo phi thuyen doi '%s' da bi ha.\n",
-                 mid, gs->teams[my_tid].name, gs->teams[opp_tid].name);
+                 "Toan bo phi thuyen doi '%s' da bi ha. Moi thanh vien doi thang +%d coin.\n",
+                 mid, gs->teams[my_tid].name, gs->teams[opp_tid].name, REWARD_BATTLE_WIN);
         match_finish(gs, mid, announce);
     }
+}
+
+void cmd_battle_surrender(GameServer *gs, ClientSession *cli) {
+    User *u = require_logged_in(gs, cli);
+    if (!u) return;
+
+    if (!team_valid(gs, u->team_id)) {
+        send_to_client(cli, "404 Ban chua tham gia doi nao!\n");
+        return;
+    }
+    int my_tid = u->team_id;
+    if (!team_in_match(gs, my_tid)) {
+        send_to_client(cli, "409 Doi ban hien khong trong tran dau nao!\n");
+        return;
+    }
+    if (!team_is_leader(&gs->teams[my_tid], u->username)) {
+        send_to_client(cli, "403 Chi Doi truong moi co quyen dau hang!\n");
+        return;
+    }
+
+    int mid = gs->teams[my_tid].match_id;
+    int opp_tid = match_opponent(gs, my_tid);
+
+    char resp[256];
+    snprintf(resp, sizeof(resp), "200 Doi ban da dau hang. Tran #%d ket thuc.\n", mid);
+    send_to_client(cli, resp);
+
+    char announce[320];
+    if (team_valid(gs, opp_tid)) {
+        snprintf(announce, sizeof(announce),
+                 "210 BATTLE_END | Tran #%d ket thuc: Doi '%s' dau hang. Doi '%s' CHIEN THANG! "
+                 "(Thang do doi phuong dau hang khong duoc thuong coin.)\n",
+                 mid, gs->teams[my_tid].name, gs->teams[opp_tid].name);
+    } else {
+        snprintf(announce, sizeof(announce),
+                 "210 BATTLE_END | Tran #%d ket thuc: Doi '%s' dau hang.\n",
+                 mid, gs->teams[my_tid].name);
+    }
+    printf("[BATTLE] Tran #%d: doi '%s' dau hang.\n", mid, gs->teams[my_tid].name);
+    fflush(stdout);
+    match_finish(gs, mid, announce);
 }

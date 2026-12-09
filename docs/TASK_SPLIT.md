@@ -14,7 +14,9 @@ Project đã được khởi tạo sẵn phần **hạ tầng dùng chung** (`Ma
 | #10 | Cơ chế chiến đấu & phân định thắng/thua | Khánh (TV3) | `src/server/battle.c` | ✅ Hoàn thành |
 | #4 | Tích hợp, kiểm thử end-to-end & demo | Cả nhóm | `src/client/main.c`, `tests/`, `docs/DEMO.md` | ✅ Hoàn thành |
 
-Chạy `make test` để kiểm chứng toàn bộ (log ở `docs/test-logs/`).
+| — | Chốt luật chơi (thưởng thắng, đầu hàng, chống đổi câu hỏi) & báo cáo | Khánh (TV3) | `battle.c`, `chest.c`, `docs/BAO_CAO.md` | ✅ Hoàn thành |
+
+Chạy `make test` để kiểm chứng toàn bộ (log ở `docs/test-logs/`). Báo cáo tổng hợp: [docs/BAO_CAO.md](BAO_CAO.md).
 
 ---
 

@@ -1,4 +1,4 @@
-# Run at 2026-12-09T05:40:24 on Linux 6.6.87.2-microsoft-standard-WSL2 (x86_64), Python 3.12.3
+# Run at 2026-12-09T05:56:21 on Linux 6.6.87.2-microsoft-standard-WSL2 (x86_64), Python 3.12.3
 # Suite: CLI client smoke test (issue #4)
 # Result: PASSED in 0.6s
 
@@ -8,6 +8,7 @@
 [PASS] 4. Multi-line formatting of TEAM_INFO
 [PASS] 5. Chest question/answer flow
 [PASS] 6. Local validation of arguments and menu choices
+[PASS] 6b. Surrender menu asks for confirmation before sending
 [PASS] 7. STATUS and clean QUIT
 
 ALL CLIENT SMOKE TESTS PASSED!

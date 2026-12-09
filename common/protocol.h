@@ -50,4 +50,8 @@
 #define REWARD_CHEST_SILVER     500
 #define REWARD_CHEST_GOLD       2000
 
+/* Thuong chien thang (coin) cho MOI thanh vien doi thang khi ha toan bo phi thuyen doi phuong.
+ * Thang do doi phuong bo cuoc / dau hang khong duoc thuong (tranh thong dong cay coin). */
+#define REWARD_BATTLE_WIN       1000
+
 #endif /* PROTOCOL_H */
