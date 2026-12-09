@@ -9,7 +9,8 @@
 #define MAX_PENDING_ITEMS   16
 #define MAX_QUESTIONS       128
 #define MAX_MATCHES         32
-#define BUFF_SIZE           2048
+#define BUFF_SIZE           2048    /* Do dai toi da 1 dong lenh Client -> Server */
+#define MAX_RESPONSE_LEN    8192    /* Do dai toi da 1 dong phan hoi Server -> Client */
 #define NAME_LEN            32
 
 /* === FILE DU LIEU === */

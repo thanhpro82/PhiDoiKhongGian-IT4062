@@ -1,7 +1,7 @@
 # PROJECT IT4062 – PHI ĐỘI KHÔNG GIAN (SPACE SQUADRON)
 
 **Đề tài số 18:** Xây dựng ứng dụng trò chơi **"Phi đội không gian"**  
-**Sinh viên:** Nguyễn Tuấn Thành – MSSV: 20235833  
+**Nhóm thực hiện:** Nguyễn Tuấn Thành (Trưởng nhóm – MSSV: 20235833), Khải ([@DXKhai235749](https://github.com/DXKhai235749)), Khánh ([@NamKhanh2128](https://github.com/NamKhanh2128))  
 **Môn học:** IT4062 – Lập trình mạng (Đại học Bách khoa Hà Nội – HUST)  
 **Kiến trúc:** Client – Server thuần C sử dụng TCP Socket + I/O Multiplexing (`poll()`), lưu trữ bằng file văn bản.
 
@@ -10,12 +10,14 @@
 ## 1. Cấu trúc thư mục dự án
 
 ```
-Project_PhiDoiKhongGian/
-├── Makefile                    # Biên dịch toàn bộ project -> server, client
+PhiDoiKhongGian-IT4062/
+├── Makefile                    # make -> ./server, ./client ; make test -> chạy toàn bộ kiểm thử
 ├── README.md                   # Tổng quan kiến trúc, luật chơi, hướng dẫn chạy
 ├── docs/
 │   ├── PROTOCOL.md             # Đặc tả giao thức tầng ứng dụng (Client <-> Server)
-│   └── TASK_SPLIT.md           # Phân công công việc cho nhóm 3 thành viên
+│   ├── DEMO.md                 # Kịch bản demo từng bước (2 đội x 3 phi công, mất kết nối giữa trận)
+│   ├── TASK_SPLIT.md           # Phân công công việc & trạng thái các issue
+│   └── test-logs/              # Log kết quả chạy kiểm thử trên Linux / Windows
 ├── data/
 │   ├── accounts.txt            # Cơ sở dữ liệu tài khoản người chơi & chỉ số tàu
 │   └── questions.txt           # Ngân hàng câu hỏi cho Rương Đồng / Bạc / Vàng
@@ -27,53 +29,91 @@ Project_PhiDoiKhongGian/
 │   ├── server/
 │   │   ├── main.c              # TCP Server event loop dùng poll() & bộ định tuyến lệnh
 │   │   ├── auth.h / auth.c     # Đăng ký, đăng nhập, đăng xuất, lưu/nạp accounts.txt
-│   │   ├── team.h / team.c     # [TODO - TV1] Tạo đội, mời, xin vào đội, phê duyệt, kick, rời đội
-│   │   ├── chest.h / chest.c   # [TODO - TV2] Mở rương Đồng/Bạc/Vàng, nạp câu hỏi & chấm đáp án
-│   │   ├── shop.h / shop.c     # [TODO - TV2] Trang bị vũ khí, giáp, nguồn laze & sửa chữa tàu
-│   │   └── battle.h / battle.c # [TODO - TV3] Thách đấu đội, chấp nhận thách đấu & chiến đấu
+│   │   ├── team.h / team.c     # Tạo đội, mời, xin vào đội, phê duyệt, kick, rời đội   (Thành – #5, #6)
+│   │   ├── chest.h / chest.c   # Rương Đồng/Bạc/Vàng, nạp câu hỏi & chấm đáp án      (Khải – #7)
+│   │   ├── shop.h / shop.c     # Vũ khí, giáp, nguồn laze & sửa chữa tàu              (Khải – #8)
+│   │   └── battle.h / battle.c # Thách đấu, quản lý trận, chiến đấu & thắng/thua       (Khánh – #9, #10)
 │   └── client/
-│       └── main.c              # Client CLI tương tác theo menu đầy đủ các chức năng
+│       └── main.c              # Client CLI theo menu, hiển thị thông báo đẩy realtime
+└── tests/
+    ├── run_all.py              # Chạy mọi bộ test & ghi log vào docs/test-logs/
+    ├── test_team.py            # Module đội chơi
+    ├── test_economy.py         # Rương & cửa hàng
+    ├── test_battle.py          # Thách đấu & chiến đấu
+    ├── test_client.py          # Điều khiển client thật qua menu
+    └── test_e2e.py             # Kịch bản tích hợp end-to-end (issue #4)
 ```
 
 ---
 
 ## 2. Tóm tắt luật chơi & Thông số kỹ thuật
 
-- **Đội chơi:** Tối đa **3 người chơi / đội**. Người tạo đội là **Đội trưởng** (có quyền mời, phê duyệt yêu cầu vào đội, đuổi thành viên, gửi/chấp nhận thách đấu).
+- **Đội chơi:** Tối đa **3 người chơi / đội**, mỗi người chỉ thuộc 1 đội. Người tạo đội là **Đội trưởng** (có quyền mời, phê duyệt yêu cầu vào đội, đuổi thành viên, gửi/chấp nhận/từ chối thách đấu). Đội trưởng rời đội → quyền chuyển cho thành viên kế tiếp; đội không còn ai → giải tán.
 - **Phi thuyền khởi đầu:**
   - `HP = 1000` (tối đa `1000`), `Armor = 0`
   - `1` khẩu pháo tự động 30mm với `50` viên đạn (`Dam = 10` / viên)
   - Giới hạn trang bị: tối đa **4 khẩu pháo** (tổng pháo 30mm + pháo laze), **4 tên lửa**, **2 lớp giáp**.
-- **Rương kho báu (Quiz):**
+- **Rương kho báu (Quiz):** trả lời đúng câu hỏi (không phân biệt hoa thường) để nhận thưởng
   - Rương Đồng (`BRONZE`): `+100 coin`
   - Rương Bạc (`SILVER`): `+500 coin`
   - Rương Vàng (`GOLD`): `+2000 coin`
 - **Cửa hàng & Sửa chữa:**
   - Đạn pháo tự động 30mm: `100 coin / thùng 50 viên`
   - Pháo laze (`Dam = 100`): `1000 coin / khẩu`
-  - Bộ nguồn pháo laze (`10` lần bắn): `100 coin / bộ`
+  - Bộ nguồn pháo laze (`10` lần bắn, cần có pháo laze): `100 coin / bộ`
   - Tên lửa (`Dam = 800`): `2000 coin / quả`
   - Giáp cơ bản (`Armor = 500`): `1000 coin`
   - Giáp tăng cường (`Armor = 1500`): `2000 coin`
   - Sửa chữa tàu: `1 coin / 1 HP`
-- **Chiến đấu:** 1 điểm `Armor` giảm 1 điểm `Dam` khi bị bắn (sát thương dư trừ vào `HP`). Đội nào bị hạ toàn bộ phi thuyền (`HP == 0`) trước sẽ thua cuộc.
+- **Chiến đấu:**
+  - Đội trưởng gửi lời thách đấu, đội trưởng đối phương chấp nhận hoặc từ chối. Cả 2 đội bị khóa thành viên trong suốt trận.
+  - Mỗi lệnh `ATTACK` bắn 1 phát: `CANNON30` tốn 1 viên đạn, `LASER` tốn 1 lần bắn nguồn laze, `MISSILE` tốn 1 quả tên lửa.
+  - 1 điểm `Armor` hấp thụ (và bị tiêu hao) 1 điểm `Dam`; sát thương dư trừ vào `HP` (không âm).
+  - Phi thuyền `HP == 0` bị hạ: không thể bắn và không bị nhắm bắn. Đội nào bị hạ toàn bộ phi thuyền trước sẽ **thua cuộc**.
+  - Trong trận không được sửa tàu hoặc lắp giáp (vẫn được mua đạn / vũ khí để tiếp tế).
+  - Toàn bộ phi công một đội mất kết nối / đăng xuất giữa trận → đội đó bị xử **bỏ cuộc**.
+  - Kết quả mỗi phát bắn được thông báo realtime (`210`) cho cả 2 đội và lưu vào `data/accounts.txt`.
+
+Chi tiết lệnh, mã phản hồi và mẫu thông báo: xem [docs/PROTOCOL.md](docs/PROTOCOL.md).
 
 ---
 
 ## 3. Hướng dẫn biên dịch & chạy thử
 
+### Linux / macOS
 ```bash
-# Biên dịch server và client
-make
-
-# Terminal 1: Khởi động Server
-./server 5500
-
-# Terminal 2, 3, ...: Khởi động các Client
-./client 127.0.0.1 5500
+make                          # Biên dịch -> ./server và ./client (gcc -Wall -Wextra -O2)
+./server 5500                 # Terminal 1: Khởi động Server
+./client 127.0.0.1 5500       # Terminal 2, 3, ...: Khởi động các Client
+make test                     # Build + chạy toàn bộ kiểm thử (cần python3)
+make clean                    # Dọn dẹp file biên dịch
 ```
 
-Dọn dẹp file biên dịch:
+### Windows (MinGW-w64)
 ```bash
-make clean
+mingw32-make                  # -> server.exe, client.exe
+server.exe 5500
+client.exe 127.0.0.1 5500
+mingw32-make test
 ```
+
+Tài khoản mẫu: `pilot1` … `pilot6`, mật khẩu `123456` (500 coin mỗi tài khoản).
+
+> Lưu ý: tài khoản & phi thuyền được lưu bền vững trong `data/accounts.txt`; đội chơi và trận đấu chỉ tồn tại trong bộ nhớ khi server đang chạy.
+
+---
+
+## 4. Demo & Kiểm thử
+
+- **Kịch bản demo từng bước:** [docs/DEMO.md](docs/DEMO.md) – 2 đội × 3 phi công, toàn bộ chức năng và tình huống mất kết nối giữa trận.
+- **Kiểm thử tự động:** `make test` chạy 5 bộ test qua TCP thật (mỗi bộ khởi động server trên bản sao tạm của `data/` và cổng ngẫu nhiên, không làm thay đổi dữ liệu repo):
+
+| Bộ test | Phạm vi |
+|---|---|
+| `test_team.py` | 9 lệnh quản lý đội, thông báo `210`, các trường hợp biên |
+| `test_economy.py` | 3 loại rương, 6 vật phẩm, giới hạn slot, thiếu coin, sửa tàu, lỗi ghi file |
+| `test_battle.py` | Thách đấu, công thức Armor/HP, 3 loại vũ khí, thắng/thua, bỏ cuộc khi mất kết nối |
+| `test_client.py` | Điều khiển client CLI thật qua stdin/stdout |
+| `test_e2e.py` | Kịch bản tích hợp 3 vs 3 đầy đủ, mất kết nối giữa trận, dữ liệu phân mảnh, 60 kết nối đồng thời |
+
+- **Log kết quả:** [docs/test-logs/](docs/test-logs/) (Linux – gcc 13, Windows – MinGW gcc 15). Toàn bộ test cũng được chạy với server biên dịch bằng `-fsanitize=address,undefined` trên Linux, không phát hiện lỗi bộ nhớ (server không cấp phát động).

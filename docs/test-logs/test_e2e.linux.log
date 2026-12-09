@@ -1,0 +1,24 @@
+# Run at 2026-12-09T05:40:24 on Linux 6.6.87.2-microsoft-standard-WSL2 (x86_64), Python 3.12.3
+# Suite: End-to-end integration (issue #4)
+# Result: PASSED in 13.9s
+
+[PASS] A1. 6 pilots registered and logged in
+[PASS] A2. Two full 3-pilot teams (invite + request/approve)
+[PASS] A3. Every pilot earned 6000 coins from GOLD chests
+[PASS] A4. Weapons and armor bought (laser, power, missile, basic armor)
+[PASS] A5. Challenge sent and accepted
+[PASS] A6. Battle finished after 21 rounds: Alpha destroyed every enemy ship
+[PASS] A7. Match released; ships repaired after battle
+[PASS] B1. Abrupt disconnect: others notified, consistent state, match continues
+[PASS] B2. Whole team disconnected -> forfeit, match released
+[PASS] B3. Reconnected pilot finds team & ship intact, takes over as leader, challenges again
+[PASS] C1. Fragmented input, pipelined commands and over-long lines
+[PASS] C2. 60 concurrent connections, half dropped abruptly; server alive
+[PASS] D1. REGISTER rejects over-long / unsafe usernames and passwords
+[PASS] D2. Over-long line fully discarded; NUL rejected; 2046-byte LF/CRLF lines accepted
+[PASS] D3. Leadership handed to an online member (leave, disconnect, re-login)
+[PASS] D4. TEAM_LIST lists all 50 teams (4309 bytes)
+[PASS] D5a. Slow-reading client: max latency for others 1 ms
+[PASS] D5b. Non-reading client (3232 KB pushed) dropped; server stays responsive
+
+ALL END-TO-END INTEGRATION TESTS PASSED!

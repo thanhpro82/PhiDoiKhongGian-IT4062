@@ -72,6 +72,9 @@ typedef struct {
 
     char recv_buf[BUFF_SIZE];
     int recv_len;
+    int discarding;         /* 1 neu dang bo qua phan con lai cua 1 dong qua dai */
+    int closing;            /* 1 neu phien can bi ngat (vd: client khong doc du lieu) */
+    long send_wait_ms;      /* Tong thoi gian Server da phai cho gui du lieu trong vong poll() hien tai */
 } ClientSession;
 
 /* Trang thai dung chung cua toan bo Server */
