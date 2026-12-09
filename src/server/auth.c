@@ -52,7 +52,8 @@ int auth_load_accounts(GameServer *gs) {
 }
 
 int auth_save_accounts(const GameServer *gs) {
-    FILE *f = fopen(ACCOUNTS_FILE, "w");
+    const char *temp_path = ACCOUNTS_FILE ".tmp";
+    FILE *f = fopen(temp_path, "w");
     if (!f) {
         perror("Khong the luu file accounts.txt");
         return 0;
@@ -67,8 +68,18 @@ int auth_save_accounts(const GameServer *gs) {
                 u->ship.laser_cnt, u->ship.laser_charges,
                 u->ship.missiles, u->ship.armor_layers);
     }
-    fclose(f);
-    return 1;
+    int write_ok = !ferror(f);
+    if (fclose(f) == 0 && write_ok) {
+        /* Chi thay file goc sau khi ban moi da duoc ghi day du. */
+#ifdef _WIN32
+        if (MoveFileExA(temp_path, ACCOUNTS_FILE, MOVEFILE_REPLACE_EXISTING)) return 1;
+#else
+        if (rename(temp_path, ACCOUNTS_FILE) == 0) return 1;
+#endif
+    }
+    remove(temp_path);
+    fprintf(stderr, "Khong the luu file accounts.txt\n");
+    return 0;
 }
 
 void cmd_register(GameServer *gs, ClientSession *cli, const char *user, const char *pass) {

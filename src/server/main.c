@@ -14,6 +14,8 @@
 #include "battle.h"
 
 #include <stdio.h>
+#include <errno.h>
+#include <limits.h>
 #include <stdlib.h>
 #include <string.h>
 #include <stdint.h>
@@ -89,16 +91,20 @@ static int dispatch_command(GameServer *gs, ClientSession *cli, const char *line
     } else if (strcasecmp(cmd, "TEAM_LEAVE") == 0) {
         cmd_team_leave(gs, cli);
     } else if (strcasecmp(cmd, "CHEST_OPEN") == 0) {
-        cmd_chest_open(gs, cli, arg1);
+        cmd_chest_open(gs, cli, parsed == 2 ? arg1 : "");
     } else if (strcasecmp(cmd, "CHEST_ANSWER") == 0) {
         /* Lay phan dap an sau lenh CHEST_ANSWER (cho phep co khoang trang) */
-        const char *ans = strchr(line, ' ');
-        while (ans && *ans == ' ') ans++;
-        cmd_chest_answer(gs, cli, ans ? ans : "");
+        const char *ans = line + strspn(line, " \t");
+        ans += strcspn(ans, " \t");
+        cmd_chest_answer(gs, cli, ans);
     } else if (strcasecmp(cmd, "SHOP_BUY") == 0) {
-        cmd_shop_buy(gs, cli, arg1);
+        cmd_shop_buy(gs, cli, parsed == 2 ? arg1 : "");
     } else if (strcasecmp(cmd, "SHIP_REPAIR") == 0) {
-        cmd_ship_repair(gs, cli, atoi(arg1));
+        char *end;
+        errno = 0;
+        long hp = strtol(arg1, &end, 10);
+        int valid = parsed == 2 && *end == '\0' && errno != ERANGE && hp > 0 && hp <= INT_MAX;
+        cmd_ship_repair(gs, cli, valid ? (int)hp : 0);
     } else if (strcasecmp(cmd, "CHALLENGE_SEND") == 0) {
         cmd_challenge_send(gs, cli, arg1);
     } else if (strcasecmp(cmd, "CHALLENGE_ACCEPT") == 0) {

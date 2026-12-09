@@ -7,10 +7,17 @@
 #include "compat.h"
 #include "protocol.h"
 
+#include <ctype.h>
+#include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <stdint.h>
+
+enum {
+    MENU_MAX_CHOICE = 21,
+    MAX_INVALID_CHOICES = 3
+};
 
 static void trim_newline(char *s) {
     size_t len = strlen(s);
@@ -18,6 +25,18 @@ static void trim_newline(char *s) {
         s[len - 1] = '\0';
         len--;
     }
+}
+
+static int parse_menu_choice(const char *input) {
+    char *end;
+    errno = 0;
+    long choice = strtol(input, &end, 10);
+    if (end == input || errno == ERANGE || choice < 0 || choice > MENU_MAX_CHOICE) {
+        return -1;
+    }
+
+    while (isspace((unsigned char)*end)) ++end;
+    return *end == '\0' ? (int)choice : -1;
 }
 
 static int send_line(socket_t sock, const char *line) {
@@ -92,7 +111,7 @@ static void print_menu(void) {
     printf("              19. Xem tran dau  20. Tan cong (ATTACK)\n");
     printf("              21. Kiem tra thong bao   0. Thoat\n");
     printf("==========================================================\n");
-    printf("Chon chuc nang [0-21]: ");
+    printf("Chon chuc nang [0-%d]: ", MENU_MAX_CHOICE);
     fflush(stdout);
 }
 
@@ -148,15 +167,33 @@ int main(int argc, char *argv[]) {
     char choice_buf[64];
     char cmd[BUFF_SIZE];
     char a1[128], a2[128];
+    int invalid_choices = 0;
 
     while (1) {
         drain_notifications(sock);
         print_menu();
 
         if (!fgets(choice_buf, sizeof(choice_buf), stdin)) break;
-        trim_newline(choice_buf);
-        if (!choice_buf[0]) continue;
-        int choice = atoi(choice_buf);
+        int choice = -1;
+        if (strchr(choice_buf, '\n') || feof(stdin)) {
+            choice = parse_menu_choice(choice_buf);
+        } else {
+            /* Discard the rest of a long line so it counts as one attempt. */
+            int ch;
+            while ((ch = getchar()) != '\n' && ch != EOF) {}
+        }
+
+        if (choice < 0) {
+            ++invalid_choices;
+            printf("[!] Please enter a whole number from 0 to %d (%d/%d invalid attempts).\n",
+                   MENU_MAX_CHOICE, invalid_choices, MAX_INVALID_CHOICES);
+            if (invalid_choices == MAX_INVALID_CHOICES) {
+                printf("[!] Disconnecting after %d invalid choices in a row.\n", MAX_INVALID_CHOICES);
+                break;
+            }
+            continue;
+        }
+        invalid_choices = 0;
 
         if (choice == 0) {
             request_command(sock, "QUIT", resp, sizeof(resp));
@@ -234,12 +271,9 @@ int main(int argc, char *argv[]) {
             printf("Username muc tieu: "); fgets(a1, sizeof(a1), stdin); trim_newline(a1);
             printf("Vu khi (CANNON30 / LASER / MISSILE): "); fgets(a2, sizeof(a2), stdin); trim_newline(a2);
             snprintf(cmd, sizeof(cmd), "ATTACK %s %s", a1, a2);
-        } else if (choice == 21) {
+        } else {
             drain_notifications(sock);
             printf("[*] Da kiem tra thong bao.\n");
-            continue;
-        } else {
-            printf("[!] Lua chon khong hop le.\n");
             continue;
         }
 

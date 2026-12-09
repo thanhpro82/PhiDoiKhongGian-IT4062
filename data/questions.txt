@@ -11,3 +11,15 @@ GOLD|Ham I/O multiplexing nao dung mang struct pollfd de giam sat nhieu descript
 GOLD|Co che nao trong TCP giup phia gui khong lam tran bo dem phia nhan? (A. Flow control / B. Routing / C. DNS / D. ARP)|A
 GOLD|Flag nao cua fcntl() dat socket vao che do khong chan (non-blocking) tren Linux? (Tra loi ten hang so)|O_NONBLOCK
 GOLD|Tin hieu nao duoc kernel gui toi tien trinh trong che do Signal-driven I/O? (Tra loi ten tin hieu)|SIGIO
+BRONZE|Giao thuc nao thuong duoc dung de phan giai ten mien? (A. DNS / B. TCP / C. HTTP / D. FTP)|A
+BRONZE|Dia chi IPv6 co do dai bao nhieu bit? (Tra loi so)|128
+BRONZE|Ham nao chap nhan ket noi TCP tai server trong C? (Tra loi ten ham)|accept
+BRONZE|Cong mac dinh cua HTTPS la bao nhieu? (Tra loi so)|443
+SILVER|Ham nao gan dia chi IP va cong cuc bo cho socket? (Tra loi ten ham)|bind
+SILVER|Mot header UDP co do dai co dinh bao nhieu byte? (A. 4 / B. 8 / C. 16 / D. 20)|B
+SILVER|Truong nao gioi han so lan goi tin IPv4 co the di qua router? (Tra loi ten viet tat)|TTL
+SILVER|Thu tu byte mang dat byte co trong so lon nhat o dau. Thu tu nay goi la gi? (Tra loi tieng Anh, co dau cach)|big endian
+GOLD|Trong TCP, triet tieu ket noi co trat tu tu phia gui duoc bao bang co nao? (A. SYN / B. RST / C. ACK / D. FIN)|D
+GOLD|Trong TCP, thuat toan nao tang cua so tac nghen theo cap so nhan luc khoi dau? (Tra loi tieng Anh, co dau cach)|slow start
+GOLD|Trong C, ham nao doi chuoi IP thanh dia chi mang va ho tro ca IPv4 va IPv6? (Tra loi ten ham)|inet_pton
+GOLD|Voi poll(), co su kien nao cho biet co the ghi vao descriptor? (A. POLLIN / B. POLLERR / C. POLLOUT / D. POLLNVAL)|C
