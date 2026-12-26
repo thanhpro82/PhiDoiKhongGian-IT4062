@@ -85,24 +85,58 @@ function reset() {
     render();
 }
 
+let ticket = '', previousSession = '', retryUntil = 0, retryTimer;
+
 function offline(label = 'Disconnected') {
     stream?.close();
+    if (ticket && session && !retryUntil) previousSession = session;
     session = null;
-    connection = label;
+    nextAction = null;
+    clearTimeout(retryTimer);
+    if (ticket && !retryUntil) retryUntil = Date.now() + 30000;
+    if (ticket && Date.now() < retryUntil) {
+        connection = 'Reconnecting…';
+        retryTimer = setTimeout(connect, 1000);
+    } else {
+        ticket = previousSession = '';
+        retryUntil = 0;
+        connection = label;
+    }
     reset();
 }
 
 function connect() {
+    clearTimeout(retryTimer);
     stream?.close();
     connection = 'Connecting';
     connectionLabel();
     stream = new EventSource('/events');
     const current = stream;
+    if (ticket) retryTimer = setTimeout(() => {
+        if (stream === current && !session) offline('Server offline');
+    }, 6500);
     stream.onmessage = event => {
         if (stream !== current) return;
         const {id, message} = JSON.parse(event.data);
         if (id) {
+            clearTimeout(retryTimer);
             session = id;
+            if (ticket) {
+                connection = 'Restoring pilot…';
+                void (async () => {
+                    try {
+                        const reply = await request('RESUME ' + ticket);
+                        previousSession = '';
+                        ticket = reply.split(' ')[1];
+                        retryUntil = 0;
+                        connection = 'Server online';
+                        await sync(true);
+                    } catch {
+                        if (stream === current && session === id) offline('Please sign in again');
+                    }
+                })();
+                return;
+            }
             connection = 'Server online';
             render();
         } else receive(message);
@@ -136,8 +170,10 @@ async function request(command) {
     if (!id) throw Error('Session closed.');
     let line;
     try {
+        const headers = {'X-Session': id};
+        if (previousSession && command.startsWith('RESUME ')) headers['X-Previous-Session'] = previousSession;
         const response = await fetch('/command', {
-            method: 'POST', headers: {'X-Session': id}, body: command, signal: AbortSignal.timeout(8000)
+            method: 'POST', headers, body: command, signal: AbortSignal.timeout(8000)
         });
         if (!response.ok) throw Error();
         line = await response.text();
@@ -159,9 +195,10 @@ function parseShip(text) {
 }
 
 function parseTeam(text) {
-    const [,name,state,leader,members,invites,requests,challenge] = text.split(' | ').map(s => s.split(': ')[1]);
+    const [,name,state,leader,members,invites,requests,challenge,mode,lobby] = text.split(' | ').map(s => s.split(': ')[1]);
     const names = s => s === 'Khong co' ? [] : s.split(', ');
-    return {name,leader,members:names(members),invites:names(invites),requests:names(requests),
+    const states = Object.fromEntries(names(lobby).map(entry => entry.split('=')));
+    return {name,leader,mode,states,members:names(members),invites:names(invites),requests:names(requests),
         fighting:state === 'DANG DAU', challenge:challenge === 'Khong co' ? '' : challenge};
 }
 
@@ -214,7 +251,7 @@ async function sync(force = false) {
 
 function receive(line) {
     const [kind] = line.split(' ');
-    if (kind === 'BATTLE_TURN') {
+    if (kind === 'BATTLE_TURN' || kind === 'LOBBY') {
         refresh();
         return;
     }
@@ -302,6 +339,9 @@ function header() {
 }
 
 function login() {
+    if (ticket) return `<div class="entry"><h1>${logo}</h1>
+        <div class="panel auth" role="status"><h3>Reconnecting…</h3>
+        <p>Keep this tab open. Your squad can keep playing.</p></div></div>`;
     const lost = !session && connection !== 'Connecting';
     return `<div class="entry">
         <h1>${logo}</h1>
@@ -359,6 +399,11 @@ function row(label, controls = '', extra = '') {
     return `<div class="row"><div>${label}${extra ? '<small>'+extra+'</small>' : ''}</div>${controls}</div>`;
 }
 
+function readiness() {
+    const ready = team.states[ship.name] === 'Online/Ready';
+    return btn(ready ? 'unready' : 'ready', ready ? 'Not ready' : 'Ready up', ready ? 'minor' : 'primary');
+}
+
 function roster() {
     if (!team) return `<h3>Fly together</h3><p>Join a squad from the directory or lead a new squad of up to three pilots.</p>
         ${btn('create',icon('plus')+'Create squad','primary')}`;
@@ -366,10 +411,10 @@ function roster() {
     const room = team.members.length < 3 && !battle;
     return `<h3>${esc(team.name)} <small>${team.members.length}/3</small></h3>
         ${team.members.map(name => row(
-            (name === team.leader ? icon('crown') : icon('user')) + esc(name) + (name === ship.name ? ' (you)' : ''),
+            (name === team.leader ? icon('crown') : icon('user')) + esc(name) + (name === ship.name ? ' (you)' : '') + (battle ? '' : ' · ' + esc(team.states[name])),
             lead && name !== ship.name && !battle ? btn('kick','Remove','minor danger',name) : ''
         )).join('')}
-        <div class="actions">${lead && room ? btn('invite', 'Invite pilot','primary') : ''}
+        <div class="actions">${battle ? '' : readiness()}${lead && room ? btn('invite', 'Invite pilot','primary') : ''}
         ${battle ? go('battle','In battle') : btn('leave','Leave','danger')}</div>
         ${team.requests.length ? '<h4>Join requests</h4>'+team.requests.map(name => row(esc(name),
             lead && room ? btn('approve','Approve','minor',name) : '')).join('') : ''}
@@ -454,7 +499,9 @@ function lobby() {
         ${result ? `<div class="outcome ${result.won ? 'won' : ''}"><h3>${result.won ? 'Victory!' : 'Defeat'}</h3>${esc(result.message)}</div>` : ''}
         ${!ship.hp ? `<p>Your ship is disabled. Repair the hull before flying again.</p>${btn('repair','Repair hull','primary')}` : ''}
         ${!team ? '<p>Join or create a squad for 1v1, 2v2 or 3v3 battles.</p>'+go('squad','Find a squad','primary') :
-        `<p>Match mode: <strong>${team.members.length}v${team.members.length}</strong>. All pilots must be online and have HP before starting.</p>${challenge ? `<div class="challenge"><h3>Challenge from ${esc(challenge)}</h3>
+        `<p>Match mode: <strong>${esc(team.mode)}</strong>. All pilots must be online, ready and have HP.</p>
+            <div class="actions">${readiness()}</div>
+            ${team.members.map(name => row(esc(name),esc(team.states[name]))).join('')}${challenge ? `<div class="challenge"><h3>Challenge from ${esc(challenge)}</h3>
             ${mismatch ? '<p>Squad sizes no longer match.</p>' : ''}${lead ? `<div class="actions">${btn('accept','Accept','primary',challenge,!!mismatch)}${btn('decline','Decline','danger',challenge)}</div>` : ''}</div>` : ''}
             ${lead ? `<h3>Rival squads</h3>${teamsList(true)}` :
             `<p>${esc(team.leader)} leads your squad and manages challenges. You’ll enter battle together when a challenge is accepted.</p>${go('shop','Equip ship')}`}`}
@@ -549,6 +596,7 @@ async function answer(value) {
 }
 
 const commands = {
+    ready:['TEAM_READY 1','Ready for battle.'], unready:['TEAM_READY 0','No longer ready.'],
     join:['TEAM_REQUEST','Request sent.'], acceptInvite:['TEAM_ACCEPT_INVITE','Joined squad.'],
     approve:['TEAM_APPROVE','Pilot approved.'], remove:['TEAM_KICK','Pilot removed.'],
     challenge:['CHALLENGE_SEND','Challenge sent.'], accept:['CHALLENGE_ACCEPT'],
@@ -574,8 +622,9 @@ async function action(key, value) {
         case 'fire': await change('ATTACK '+target+' '+value); break;
         case 'pass': await change('BATTLE_PASS'); break;
         case 'surrenderNow': await change('BATTLE_SURRENDER'); break;
-        case 'signout': await request('LOGOUT'); reset(); break;
+        case 'signout': ticket = ''; await request('LOGOUT'); reset(); break;
         case 'quit': {
+            ticket = '';
             // QUIT closes the event stream as well as the game socket.
             stream.onerror = null;
             try { await request('QUIT'); } finally { offline(); }
@@ -646,6 +695,7 @@ document.addEventListener('submit', event => {
             const args = name+' '+checked(data.get('password'));
             if (register) await request('REGISTER '+args);
             await request('LOGIN '+args);
+            ticket = (await request('SESSION')).split(' ')[1];
             await sync(true);
         }
         if (form.id === 'name') await change(form.dataset.action+' '+checked(value),
@@ -663,7 +713,7 @@ modal.addEventListener('close',() => document.body.append($('#toast')));
 window.addEventListener('pagehide', () => stream?.close());
 window.addEventListener('pageshow', e => { if (e.persisted) { offline(); connect(); } });
 setInterval(() => {
-    if (!document.hidden && ship && (page === 'squad' || page === 'battle' || battle)) refresh();
+    if (ship && session && !document.hidden) refresh();
 }, 4500);
 setInterval(() => {
     const clock = $('#turn-clock');

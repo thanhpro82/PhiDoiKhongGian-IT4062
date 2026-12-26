@@ -1,4 +1,7 @@
 #include "auth.h"
+#include "credentials.h"
+#include "battle.h"
+#include <errno.h>
 #include <ctype.h>
 #include <stdio.h>
 #include <string.h>
@@ -25,31 +28,42 @@ int auth_find_user(const GameServer *gs, const char *username) {
 
 int auth_load_accounts(GameServer *gs) {
     FILE *f = fopen(ACCOUNTS_FILE, "r");
-    if (!f) {
-        return 0;
-    }
+    if (!f) return errno == ENOENT ? 0 : -1;
+    int migrated = 0;
 
     gs->user_count = 0;
     char line[512];
     while (fgets(line, sizeof(line), f)) {
         if (line[0] == '#' || line[0] == '\n' || line[0] == '\r') continue;
-        if (gs->user_count >= MAX_USERS) break;
+        if (gs->user_count >= MAX_USERS || (!strchr(line, '\n') && !feof(f))) goto invalid;
 
         User u;
         memset(&u, 0, sizeof(u));
         u.team_id = -1;
-        int parsed = sscanf(line, "%31s %31s %d %d %d %d %d %d %d %d %d",
-                            u.username, u.password, &u.coins,
+        char extra;
+        int parsed = sscanf(line, "%31s %127s %d %d %d %d %d %d %d %d %d %c",
+                            u.username, u.password_hash, &u.coins,
                             &u.ship.hp, &u.ship.armor,
                             &u.ship.cannon30_cnt, &u.ship.ammo30,
                             &u.ship.laser_cnt, &u.ship.laser_charges,
-                            &u.ship.missiles, &u.ship.armor_layers);
-        if (parsed == 11) {
-            gs->users[gs->user_count++] = u;
+                            &u.ship.missiles, &u.ship.armor_layers, &extra);
+        if (parsed != 11 || auth_find_user(gs, u.username) >= 0) goto invalid;
+        if (!valid_hash(u.password_hash)) {
+            char legacy[NAME_LEN];
+            if (strlen(u.password_hash) >= sizeof(legacy)) goto invalid;
+            strcpy(legacy, u.password_hash);
+            if (!hash_password(legacy, u.password_hash)) goto invalid;
+            migrated = 1;
         }
+        gs->users[gs->user_count++] = u;
     }
+    if (ferror(f)) goto invalid;
     fclose(f);
+    if (migrated && !auth_save_accounts(gs)) return -1;
     return gs->user_count;
+invalid:
+    fclose(f);
+    return -1;
 }
 
 int auth_save_accounts(const GameServer *gs) {
@@ -59,11 +73,11 @@ int auth_save_accounts(const GameServer *gs) {
         perror("Khong the luu file accounts.txt");
         return 0;
     }
-    fprintf(f, "# username password coins hp armor cannon30_cnt ammo30 laser_cnt laser_charges missiles armor_layers\n");
+    fprintf(f, "# username password_hash coins hp armor cannon30_cnt ammo30 laser_cnt laser_charges missiles armor_layers\n");
     for (int i = 0; i < gs->user_count; ++i) {
         const User *u = &gs->users[i];
         fprintf(f, "%s %s %d %d %d %d %d %d %d %d %d\n",
-                u->username, u->password, u->coins,
+                u->username, u->password_hash, u->coins,
                 u->ship.hp, u->ship.armor,
                 u->ship.cannon30_cnt, u->ship.ammo30,
                 u->ship.laser_cnt, u->ship.laser_charges,
@@ -130,7 +144,11 @@ void cmd_register(GameServer *gs, ClientSession *cli, const char *user, const ch
     User *u = &gs->users[gs->user_count++];
     memset(u, 0, sizeof(User));
     strncpy(u->username, user, NAME_LEN - 1);
-    strncpy(u->password, pass, NAME_LEN - 1);
+    if (!hash_password(pass, u->password_hash)) {
+        gs->user_count--;
+        send_to_client(cli, "500 Password service unavailable.\n");
+        return;
+    }
     u->coins = 0;
     u->team_id = -1;
     auth_init_default_ship(&u->ship);
@@ -157,7 +175,16 @@ void cmd_login(GameServer *gs, ClientSession *cli, const char *user, const char 
     }
 
     int idx = auth_find_user(gs, user);
-    if (idx < 0 || strcmp(gs->users[idx].password, pass) != 0) {
+    User *account = idx < 0 ? NULL : &gs->users[idx];
+    if (account && account->blocked_until > now_ms()) {
+        send_to_client(cli, "429 Too many attempts. Try again in 60 seconds.\n");
+        return;
+    }
+    if (!account || !verify_password(pass, account->password_hash)) {
+        if (account && ++account->failures >= 5) {
+            account->failures = 0;
+            account->blocked_until = now_ms() + 60000;
+        }
         send_to_client(cli, "401 Sai ten dang nhap hoac mat khau!\n");
         return;
     }
@@ -170,6 +197,9 @@ void cmd_login(GameServer *gs, ClientSession *cli, const char *user, const char 
         }
     }
 
+    account->failures = 0;
+    account->token[0] = 0;
+    account->recover_until = 0;
     cli->user_idx = idx;
     cli->active_question_idx = -1;
 
@@ -186,9 +216,43 @@ void cmd_logout(GameServer *gs, ClientSession *cli) {
     }
     char resp[256];
     snprintf(resp, sizeof(resp), "200 Da dang xuat tai khoan '%s'.\n", gs->users[cli->user_idx].username);
+    gs->users[cli->user_idx].token[0] = 0;
     cli->user_idx = -1;
     cli->active_question_idx = -1;
     send_to_client(cli, resp);
+}
+
+/* Only the latest ticket may resume a disconnected session. */
+void cmd_session(GameServer *gs, ClientSession *cli, const char *ticket) {
+    int idx = cli->user_idx;
+    if (ticket) {
+        if (idx >= 0) {
+            send_to_client(cli, "409 Already signed in.\n");
+            return;
+        }
+        for (int i = 0; i < gs->user_count; i++) {
+            User *u = &gs->users[i];
+            if (u->recover_until > now_ms() && !strcmp(u->token, ticket)) {
+                idx = i;
+                break;
+            }
+        }
+    }
+    if (idx < 0) {
+        send_to_client(cli, "401 Session unavailable.\n");
+        return;
+    }
+    User *u = &gs->users[idx];
+    if (!make_token(u->token)) {
+        send_to_client(cli, "500 Session service unavailable.\n");
+        return;
+    }
+    u->recover_until = 0;
+    cli->user_idx = idx;
+    cli->active_question_idx = -1;
+    char reply[80];
+    snprintf(reply, sizeof(reply), "200 SESSION %s\n", u->token);
+    send_to_client(cli, reply);
 }
 
 void cmd_status(GameServer *gs, ClientSession *cli) {

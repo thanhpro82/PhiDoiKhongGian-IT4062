@@ -40,7 +40,7 @@ def game_server(workdir):
     proc = subprocess.Popen([str(SERVER_BIN), str(port)], cwd=workdir,
                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     try:
-        deadline = time.monotonic() + 3
+        deadline = time.monotonic() + 15
         while True:
             try:
                 socket.create_connection(("127.0.0.1", port), timeout=0.5).close()
@@ -128,6 +128,10 @@ def matchmaking(port):
             expect(b, "CHALLENGE_SEND MatchA", 409, "Squad sizes must match")
 
         def start_and_finish(size):
+            expect(b, "CHALLENGE_ACCEPT MatchA", 409, "ready")
+            for side in "ab":
+                for number in range(1, size + 1):
+                    expect(c[f"m{side}{number}"], "TEAM_READY 1", 200)
             expect(b, "CHALLENGE_ACCEPT MatchA", 200)
             expect(a, "BATTLE_STATUS UI", 200, f"MatchA {size}", f"MatchB {size}")
             expect(b, "BATTLE_SURRENDER", 200)
@@ -235,6 +239,8 @@ def scenario(c, workdir, port):
     expect(b1, "CHALLENGE_ACCEPT Green", 404)
     expect(b2, "CHALLENGE_ACCEPT Red", 403)
     expect(b1, "CHALLENGE_ACCEPT", 400)
+    for pilot in (r1, r2, b1, b2):
+        expect(pilot, "TEAM_READY 1", 200)
     expect(b1, "CHALLENGE_ACCEPT Red", 200, "Tran #0")
     for cl in (r1, r2, b2):
         notes_with(cl, "BATTLE_START", "Red", "Blue")
@@ -354,6 +360,8 @@ def scenario(c, workdir, port):
     expect(r1, "TEAM_KICK r2", 200)  # Change to 1v1 after the 2v2 battle.
     expect(r1, "CHALLENGE_SEND Green", 200)
     g1.drain_notifications()
+    for pilot in (r1, g1):
+        expect(pilot, "TEAM_READY 1", 200)
     expect(g1, "CHALLENGE_ACCEPT Red", 200, "Tran #0")
     expect(r1, "ATTACK g1 MISSILE", 200, "HP 50/1000")
     expect(g1, "BATTLE_PASS", 200)
@@ -387,6 +395,8 @@ def scenario(c, workdir, port):
     expect(r2, "LOGOUT", 200)
     expect(r1, "CHALLENGE_ACCEPT Ghost", 409, "truc tuyen")
     expect(r2, "LOGIN r2 pw", 200)
+    for pilot in (r1, r2):
+        expect(pilot, "TEAM_READY 1", 200)
     expect(r1, "CHALLENGE_ACCEPT Ghost", 200)
     r2.drain_notifications()
     print("[PASS] 17. CHALLENGE_ACCEPT requires an online challenger")
@@ -404,6 +414,8 @@ def scenario(c, workdir, port):
     expect(r2b, "LOGIN r2 pw", 200)
     expect(r2b, "CHALLENGE_SEND Red", 200)
     r1.drain_notifications()
+    for pilot in (r1, r2b):
+        expect(pilot, "TEAM_READY 1", 200)
     expect(r1, "CHALLENGE_ACCEPT Ghost", 200)
     r2b.drain_notifications()
     expect(r1, "LOGOUT", 200)
@@ -420,6 +432,8 @@ def scenario(c, workdir, port):
     expect(r1, "LOGIN r1 pw", 200)
     expect(r1, "CHALLENGE_SEND Ghost", 200)
     notes_with(r2b, "CHALLENGE", "Red")
+    for pilot in (r1, r2b):
+        expect(pilot, "TEAM_READY 1", 200)
     expect(r2b, "CHALLENGE_ACCEPT Red", 200)
     notes_with(r1, "BATTLE_START", "Ghost")
     expect(r1, "BATTLE_SURRENDER", 200, "dau hang")

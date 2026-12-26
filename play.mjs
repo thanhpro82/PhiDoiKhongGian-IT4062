@@ -30,7 +30,7 @@ async function startGame() {
         const msys = 'C:/msys64/ucrt64/bin/gcc.exe';
         const cc = process.env.CC || (windows && existsSync(msys) ? msys : 'gcc');
         const build = spawnSync(cc, ['-O2', '-Wall', '-Wextra', '-Icommon', '-Isrc/server',
-            '-o', binary, ...files.filter(f => f.endsWith('.c')), ...(windows ? ['-lws2_32'] : [])],
+            '-o', binary, ...files.filter(f => f.endsWith('.c')), ...(windows ? ['-lws2_32'] : ['-lcrypto'])],
             {stdio: 'inherit'});
         if (build.error || build.status !== 0) throw new Error('Build failed. Install GCC or build the server with make first.');
     }
@@ -110,6 +110,13 @@ createServer(async (req, res) => {
         if (!body.trim() || /[\r\n\0]/.test(body) || Buffer.byteLength(body) > 2046)
             return res.writeHead(400).end();
         if (session.pending || session.socket.destroyed) return res.writeHead(409).end();
+        // A dropped LAN link can leave the previous event stream half-open.
+        // Only the tab holding its opaque gateway ID can release that socket.
+        if (body.startsWith('RESUME ')) {
+            const previous = sessions.get(req.headers['x-previous-session']);
+            if (previous && previous !== session) previous.socket.destroy();
+        }
+        res.setHeader('Cache-Control', 'no-store');
         session.pending = res;
         session.socket.write(body + '\n');
         return;

@@ -115,6 +115,8 @@ def scenario_full_match(port, answers):
 
         expect(a1, "CHALLENGE_SEND Bravo", 200)
         notes_with(b1, "CHALLENGE", "Alpha")
+        for pilot in cl.values():
+            expect(pilot, "TEAM_READY 1", 200)
         expect(b1, "CHALLENGE_ACCEPT Alpha", 200)
         for c in cl.values():
             c.drain_notifications()
@@ -177,6 +179,8 @@ def scenario_disconnect(port):
         expect(dx1, "TEAM_INVITE dx2", 200)
         expect(dx2, "TEAM_ACCEPT_INVITE Delta", 200)
         expect(cx1, "CHALLENGE_SEND Delta", 200)
+        for pilot in (cx1, cx2, dx1, dx2):
+            expect(pilot, "TEAM_READY 1", 200)
         expect(dx1, "CHALLENGE_ACCEPT Charlie", 200)
         expect(cx1, "ATTACK dx1 CANNON30", 200)
         for c in cl.values():

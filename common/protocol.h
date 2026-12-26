@@ -2,6 +2,8 @@
 #define PROTOCOL_H
 
 /* === GIOI HAN HE THONG === */
+#define RECOVERY_MS 30000
+#define LOBBY_TTL_MS 60000
 #define MAX_CLIENTS         128
 #define MAX_USERS           256
 #define MAX_TEAMS           64

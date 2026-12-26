@@ -169,7 +169,7 @@ static void match_finish(GameServer *gs, int mid, const char *announce) {
 
 /* Alternate teams; within each team, rotate through living online pilots.
  * Offline ships remain valid targets. If a side has no living online pilot,
- * it forfeits without a victory reward. */
+ * it forfeits without a victory reward once recovery expires. */
 static int eligible(const GameServer *gs, int uid) {
     return uid >= 0 && gs->users[uid].ship.hp > 0 && user_is_online(gs, uid);
 }
@@ -178,6 +178,19 @@ static int team_can_act(const GameServer *gs, int tid) {
     const Team *t = &gs->teams[tid];
     for (int i = 0; i < t->member_count; ++i)
         if (eligible(gs, auth_find_user(gs, t->members[i]))) return 1;
+    return 0;
+}
+
+static int recovering(const GameServer *gs, int tid) {
+    const Team *t = &gs->teams[tid];
+    for (int i = 0; i < t->member_count; i++) {
+        int uid = auth_find_user(gs, t->members[i]);
+        if (uid < 0 || gs->users[uid].ship.hp <= 0 || !gs->users[uid].token[0]) continue;
+        if (gs->users[uid].recover_until > now_ms()) return 1;
+        /* A second command in this poll cycle can run before drop_client. */
+        for (int j = 0; j < gs->client_count; ++j)
+            if (gs->clients[j].user_idx == uid && gs->clients[j].closing) return 1;
+    }
     return 0;
 }
 
@@ -202,6 +215,11 @@ static void start_turn(GameServer *gs, int mid, int side) {
         notify_team(gs, m->team_b_id, note);
         return;
     }
+    /* Skip a disconnected side while its recovery ticket remains valid. */
+    if (recovering(gs, tid)) {
+        if (team_can_act(gs, opp)) start_turn(gs, mid, 1 - side);
+        return;
+    }
     if (!team_can_act(gs, opp)) {
         snprintf(note, sizeof(note), "210 BATTLE_END | Tran #%d bi huy: no living online pilots.\n", mid);
     } else snprintf(note, sizeof(note),
@@ -213,7 +231,12 @@ static void start_turn(GameServer *gs, int mid, int side) {
 void battle_tick(GameServer *gs) {
     for (int i = 0; i < MAX_MATCHES; ++i) {
         Match *m = &gs->matches[i];
-        if (m->active && (now_ms() >= m->turn_deadline || !eligible(gs, m->turn_user)))
+        if (!m->active) continue;
+        if (!team_can_act(gs, m->team_a_id) && !recovering(gs, m->team_a_id))
+            start_turn(gs, i, 0);
+        else if (!team_can_act(gs, m->team_b_id) && !recovering(gs, m->team_b_id))
+            start_turn(gs, i, 1);
+        else if (now_ms() >= m->turn_deadline || !eligible(gs, m->turn_user))
             start_turn(gs, i, 1 - m->turn_side);
     }
 }
@@ -281,7 +304,7 @@ void battle_on_player_offline(GameServer *gs, int user_idx) {
     notify_team_except(gs, tid, u->username, note);
     notify_team(gs, opp, note);
 
-    if (team_online_count(gs, tid) > 0) return;
+    if (team_online_count(gs, tid) > 0 || recovering(gs, tid)) return;
 
     /* Ca doi deu da roi mang -> xu thua (bo cuoc) de khong treo tran dau */
     char announce[320];
@@ -386,6 +409,7 @@ void cmd_challenge_send(GameServer *gs, ClientSession *cli, const char *target_t
         return;
     }
 
+    opp->challenge_until = now_ms() + LOBBY_TTL_MS;
     strncpy(opp->pending_challenger, mine->name, NAME_LEN - 1);
     opp->pending_challenger[NAME_LEN - 1] = '\0';
 
@@ -468,6 +492,10 @@ void cmd_challenge_accept(GameServer *gs, ClientSession *cli, const char *from_t
         return;
     }
 
+    if (!team_all_ready(mine) || !team_all_ready(from)) {
+        send_to_client(cli, "409 All pilots must be ready. Check Squads.\n");
+        return;
+    }
     int mid = match_alloc(gs);
     if (mid < 0) {
         send_to_client(cli, "409 He thong da dat gioi han so tran dau dong thoi! Thu lai sau.\n");
@@ -481,6 +509,8 @@ void cmd_challenge_accept(GameServer *gs, ClientSession *cli, const char *from_t
     m->team_b_id = my_tid;      /* Doi chap nhan */
     gs->match_count++;
 
+    memset(from->ready, 0, sizeof(from->ready));
+    memset(mine->ready, 0, sizeof(mine->ready));
     from->match_id = mid;
     mine->match_id = mid;
     challenge_clear_related(gs, from_tid);

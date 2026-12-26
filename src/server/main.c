@@ -105,6 +105,7 @@ static int dispatch_command(GameServer *gs, ClientSession *cli, const char *line
     char arg2[64] = "";
     int parsed = sscanf(line, "%31s %63s %63s", cmd, arg1, arg2);
     if (parsed <= 0) return 0;
+    team_expire(gs);
     battle_tick(gs);
 
     if (strcasecmp(cmd, "REGISTER") == 0) {
@@ -113,6 +114,14 @@ static int dispatch_command(GameServer *gs, ClientSession *cli, const char *line
         int was_logged_in = cli->user_idx >= 0;
         cmd_login(gs, cli, arg1, arg2);
         if (!was_logged_in && cli->user_idx >= 0) team_on_player_online(gs, cli->user_idx);
+    } else if (strcasecmp(cmd, "SESSION") == 0) {
+        cmd_session(gs, cli, NULL);
+    } else if (strcasecmp(cmd, "RESUME") == 0) {
+        int previous = cli->user_idx;
+        cmd_session(gs, cli, arg1);
+        if (previous < 0 && cli->user_idx >= 0) team_on_player_online(gs, cli->user_idx);
+    } else if (strcasecmp(cmd, "TEAM_READY") == 0) {
+        cmd_team_ready(gs, cli, arg1);
     } else if (strcasecmp(cmd, "LOGOUT") == 0) {
         int uid = cli->user_idx;
         cmd_logout(gs, cli);
@@ -171,6 +180,7 @@ static int dispatch_command(GameServer *gs, ClientSession *cli, const char *line
     } else if (strcasecmp(cmd, "BATTLE_SURRENDER") == 0) {
         cmd_battle_surrender(gs, cli);
     } else if (strcasecmp(cmd, "QUIT") == 0 || strcasecmp(cmd, "EXIT") == 0) {
+        if (cli->user_idx >= 0) gs->users[cli->user_idx].token[0] = 0;
         send_to_client(cli, "221 Tam biet phi cong!\n");
         return -1;
     } else {
@@ -287,6 +297,8 @@ static void drop_client(int idx, struct pollfd *fds) {
     cli->user_idx = -1;
     cli->active_question_idx = -1;
     if (uid >= 0) {
+        User *u = &g_server.users[uid];
+        if (u->token[0]) u->recover_until = now_ms() + RECOVERY_MS;
         team_on_player_offline(&g_server, uid);
         battle_on_player_offline(&g_server, uid);
     }
@@ -321,6 +333,11 @@ int main(int argc, char *argv[]) {
 
     memset(&g_server, 0, sizeof(g_server));
     int n_users = auth_load_accounts(&g_server);
+    if (n_users < 0) {
+        fprintf(stderr, "Failed to read or migrate accounts. Server stopped.\n");
+        cleanup_sockets();
+        return 1;
+    }
     int n_qs    = chest_load_questions(&g_server);
 
     socket_t server_sock = socket(AF_INET, SOCK_STREAM, 0);
