@@ -87,6 +87,10 @@ void cmd_register(GameServer *gs, ClientSession *cli, const char *user, const ch
         send_to_client(cli, "400 Cu phap: REGISTER <username> <password>\n");
         return;
     }
+    if (strlen(user) >= NAME_LEN || strlen(pass) >= NAME_LEN || user[0] == '#') {
+        send_to_client(cli, "400 Ten hoac mat khau khong hop le (toi da 31 byte).\n");
+        return;
+    }
     if (auth_find_user(gs, user) >= 0) {
         send_to_client(cli, "409 Tai khoan da ton tai!\n");
         return;
@@ -104,7 +108,11 @@ void cmd_register(GameServer *gs, ClientSession *cli, const char *user, const ch
     u->team_id = -1;
     auth_init_default_ship(&u->ship);
 
-    auth_save_accounts(gs);
+    if (!auth_save_accounts(gs)) {
+        gs->user_count--;
+        send_to_client(cli, "500 Khong the luu tai khoan.\n");
+        return;
+    }
 
     char resp[256];
     snprintf(resp, sizeof(resp), "201 Dang ky tai khoan '%s' thanh cong! Hay dang nhap de choi.\n", u->username);

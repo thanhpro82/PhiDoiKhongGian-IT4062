@@ -225,6 +225,29 @@ void cmd_team_list(GameServer *gs, ClientSession *cli) {
     send_to_client(cli, resp);
 }
 
+/* Machine-readable directory. Include only the caller's pending actions,
+ * so invitations can be recovered after reconnecting. */
+void cmd_team_directory(GameServer *gs, ClientSession *cli) {
+    User *u = require_logged_in(gs, cli);
+    if (!u) return;
+    const Team *mine = u->team_id >= 0 ? &gs->teams[u->team_id] : NULL;
+    char resp[32 + MAX_TEAMS * (2 * NAME_LEN + 16)];
+    size_t pos = 0;
+    append_fmt(resp, sizeof(resp) - 1, &pos, "200 TEAMS");
+    for (int i = 0; i < MAX_TEAMS; i++) {
+        const Team *t = &gs->teams[i];
+        if (!t->active) continue;
+        append_fmt(resp, sizeof(resp) - 1, &pos, " %s %s %d %d %d %d %d",
+                   t->name, t->leader, t->member_count, team_is_in_battle(t),
+                   team_find_invite(t, u->username) >= 0,
+                   team_find_request(t, u->username) >= 0,
+                   mine && strcmp(t->pending_challenger, mine->name) == 0);
+    }
+    resp[pos++] = '\n';
+    resp[pos] = '\0';
+    send_to_client(cli, resp);
+}
+
 void cmd_team_info(GameServer *gs, ClientSession *cli) {
     User *u = require_logged_in(gs, cli);
     if (!u) return;
@@ -680,6 +703,11 @@ void cmd_team_leave(GameServer *gs, ClientSession *cli) {
     u->team_id = -1;
 
     if (t->member_count <= 0) {
+        for (int i = 0; i < MAX_TEAMS; ++i) {
+            Team *other = &gs->teams[i];
+            if (other->active && strcmp(other->pending_challenger, team_name) == 0)
+                other->pending_challenger[0] = '\0';
+        }
         memset(t, 0, sizeof(Team));
         t->active = 0;
         t->match_id = -1;

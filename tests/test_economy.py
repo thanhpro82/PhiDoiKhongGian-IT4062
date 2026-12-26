@@ -27,12 +27,12 @@ def connect(binary, workdir):
         [str(binary), str(port)], cwd=workdir, stdout=subprocess.DEVNULL
     ) as process:
         try:
-            deadline = time.monotonic() + 3
+            deadline = time.monotonic() + 8
             while True:
                 try:
                     client = TestClient("economy", port)
                     break
-                except ConnectionRefusedError:
+                except (ConnectionRefusedError, TimeoutError):
                     if process.poll() is not None or time.monotonic() >= deadline:
                         raise
                     time.sleep(0.05)

@@ -7,10 +7,30 @@
 
 ---
 
+## Chơi bằng giao diện đồ họa
+
+Cần Node.js 20 trở lên và GCC (trên Windows có thể dùng MSYS2 UCRT64). Tại thư mục gốc của dự án, chạy
+
+```bash
+node play.mjs
+```
+
+Mở [Space Squadron](http://127.0.0.1:8080) trong trình duyệt. Lệnh trên tự biên dịch server khi cần, chạy TCP server trên cổng 5500 và mở cổng 8080 cho giao diện trên máy này. Không cần cài gói npm. Giữ terminal mở khi chơi, nhấn Ctrl+C để dừng.
+
+1. Chọn **Register** để tạo tài khoản hoặc **Sign in** để đăng nhập. Dùng mật khẩu riêng cho trò chơi vì server hiện lưu mật khẩu dạng văn bản trong `data/accounts.txt`. Tên và mật khẩu không chứa khoảng trắng, tối đa 31 byte mỗi trường.
+2. Trong **Chests**, trả lời câu hỏi để kiếm coin. **Shop** bán trang bị và sửa tàu. **Hangar** hiển thị chỉ số hiện tại.
+3. Để thử nhiều người trên một máy, mở thêm tab và đăng nhập bằng tài khoản khác. Trong **Squads**, mỗi người có thể tạo đội riêng hoặc tham gia đội qua lời mời, yêu cầu và phê duyệt. Mỗi đội có tối đa ba người.
+4. Trong **Battle**, đội trưởng thách đấu đội khác. Đội trưởng bên kia nhận hoặc từ chối. Khi trận đấu bắt đầu, chọn tàu đối phương và nhấn nút tấn công. Có thể quay lại cửa hàng để mua thêm đạn. Tàu hết HP chỉ sửa được khi trận đấu kết thúc.
+
+Nút chuông mở thông báo. Nút thoát cho phép đăng xuất hoặc ngắt kết nối. Mỗi tab có một phiên TCP riêng. Đăng nhập lại sau khi tải lại trang. Coin và chỉ số tàu được lưu trên đĩa. Đội và trận đấu chỉ tồn tại trong thời gian server chạy.
+
+Nếu đã chạy bản TCP server hiện tại trên máy này hoặc một máy khác, dùng `node play.mjs 127.0.0.1 5500 8080` và thay địa chỉ IP, cổng TCP, cổng web theo nhu cầu. Mỗi máy người chơi mở giao diện trên địa chỉ cục bộ của mình. Nếu thử đủ 6 người trên cùng một máy, chia tab giữa hai trình duyệt để tránh giới hạn kết nối HTTP của trình duyệt. Giao thức TCP của dự án dùng văn bản thuần, chỉ nên chạy trên mạng thực hành tin cậy.
+
 ## 1. Cấu trúc thư mục dự án
 
 ```
 Project_PhiDoiKhongGian/
+├── play.mjs                    # Khởi chạy server và kết nối trình duyệt với TCP
 ├── Makefile                    # Biên dịch toàn bộ project -> server, client
 ├── README.md                   # Tổng quan kiến trúc, luật chơi, hướng dẫn chạy
 ├── docs/
@@ -27,11 +47,12 @@ Project_PhiDoiKhongGian/
 │   ├── server/
 │   │   ├── main.c              # TCP Server event loop dùng poll() & bộ định tuyến lệnh
 │   │   ├── auth.h / auth.c     # Đăng ký, đăng nhập, đăng xuất, lưu/nạp accounts.txt
-│   │   ├── team.h / team.c     # [TODO - TV1] Tạo đội, mời, xin vào đội, phê duyệt, kick, rời đội
-│   │   ├── chest.h / chest.c   # [TODO - TV2] Mở rương Đồng/Bạc/Vàng, nạp câu hỏi & chấm đáp án
-│   │   ├── shop.h / shop.c     # [TODO - TV2] Trang bị vũ khí, giáp, nguồn laze & sửa chữa tàu
-│   │   └── battle.h / battle.c # [TODO - TV3] Thách đấu đội, chấp nhận thách đấu & chiến đấu
+│   │   ├── team.h / team.c     # Tạo đội, mời, xin vào đội, phê duyệt, kick, rời đội
+│   │   ├── chest.h / chest.c   # Mở rương Đồng/Bạc/Vàng, nạp câu hỏi & chấm đáp án
+│   │   ├── shop.h / shop.c     # Trang bị vũ khí, giáp, nguồn laze & sửa chữa tàu
+│   │   └── battle.h / battle.c # Thách đấu đội, chấp nhận thách đấu & chiến đấu
 │   └── client/
+│       ├── web/                # Giao diện HTML, CSS, JavaScript và đồ họa
 │       └── main.c              # Client CLI tương tác theo menu đầy đủ các chức năng
 ```
 

@@ -16,6 +16,7 @@ Giao thức chạy trên **TCP**, định dạng dòng văn bản kết thúc b�
 | `403` | Không đủ quyền (không phải đội trưởng) hoặc không đủ tài nguyên/coin |
 | `404` | Không tìm thấy tài khoản / đội / mục tiêu / rương |
 | `409` | Xung đột trạng thái (tài khoản đã tồn tại, đã có đội, đội đã đầy, đang chiến đấu) |
+| `500` | Không lưu được dữ liệu. Server hoàn tác thay đổi của giao dịch. |
 
 ---
 
@@ -31,6 +32,7 @@ Giao thức chạy trên **TCP**, định dạng dòng văn bản kết thúc b�
 ### 2.2. Quản lý đội chơi (Team)
 - `TEAM_CREATE <team_name>` — Tạo đội mới (người tạo thành đội trưởng)
 - `TEAM_LIST` — Liệt kê tất cả các đội hiện có
+- `TEAM_LIST UI` — Dạng rút gọn cho giao diện. Sau `200 TEAMS` là các nhóm 7 trường cách nhau bằng khoảng trắng, theo thứ tự `name leader member_count in_battle invited requested challenged`. Bốn trường cuối là cờ 0/1 cho biết đội đang đấu, đã mời người xem, đã nhận yêu cầu gia nhập của người xem, hoặc đã nhận thách đấu từ đội của người xem. Không có nhóm nào nếu danh sách trống.
 - `TEAM_INFO` — Xem danh sách thành viên, lời mời & yêu cầu vào đội của mình
 - `TEAM_INVITE <username>` — *(Đội trưởng)* Gửi lời mời vào đội cho người chơi khác
 - `TEAM_ACCEPT_INVITE <team_name>` — Chấp nhận lời mời vào đội
@@ -60,3 +62,20 @@ Giao thức chạy trên **TCP**, định dạng dòng văn bản kết thúc b�
 - `CHALLENGE_DECLINE <from_team>` — *(Đội trưởng)* Từ chối lời mời thách đấu
 - `BATTLE_STATUS` — Xem trạng thái trận đấu hiện tại (HP/Armor của 2 đội)
 - `ATTACK <target_username> <CANNON30|LASER|MISSILE>` — Tấn công phi thuyền đối phương
+
+Mỗi đội chỉ nhận một thách đấu chờ xử lý tại một thời điểm. Khi bắt đầu trận, mỗi bên phải có ít nhất một tàu còn HP. Server xóa các thách đấu khác liên quan đến hai đội. Khi giáp về 0, tàu được giải phóng các ô giáp. Tàu hết HP phải đợi kết thúc trận mới có thể sửa.
+
+Phản hồi `200 BATTLE_STATUS` gồm hai nhóm liên tiếp. Mỗi nhóm gồm tên đội, số thành viên và một bộ `username hp armor` cho mỗi thành viên. Ví dụ khi đội Blue có một tàu và đội Red có hai tàu
+
+```text
+200 BATTLE_STATUS Blue 1 pilot1 1000 500 Red 2 pilot2 800 0 pilot3 0 0
+```
+
+Các thông báo có thể đến trước phản hồi của lệnh đang chờ. Client đọc tiếp sau mỗi dòng `210`.
+
+| Thông báo | Người nhận |
+|---|---|
+| `210 CHALLENGE <team> challenges your squad!` | Đội trưởng bên nhận |
+| `210 BATTLE_START <team1> vs <team2>` | Cả hai đội |
+| `210 HIT <source> <target> <weapon> <hp_lost> <armor_lost> HP <hp> Armor <armor>` | Cả hai đội |
+| `210 BATTLE_END <winner> defeated <loser>` | Cả hai đội |

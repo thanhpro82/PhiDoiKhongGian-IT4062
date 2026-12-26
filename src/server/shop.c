@@ -104,6 +104,10 @@ void cmd_ship_repair(GameServer *gs, ClientSession *cli, int hp_amount) {
 
     const User *user = &gs->users[cli->user_idx];
     Ship ship = user->ship;
+    if (ship.hp <= 0 && user->team_id >= 0 && gs->teams[user->team_id].match_id >= 0) {
+        send_to_client(cli, "409 Wait for the match to end before rebuilding.\n");
+        return;
+    }
     if (ship.hp >= SHIP_MAX_HP) {
         send_to_client(cli, "409 Tau da day HP.\n");
         return;

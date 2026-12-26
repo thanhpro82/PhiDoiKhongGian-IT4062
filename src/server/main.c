@@ -75,7 +75,8 @@ static int dispatch_command(GameServer *gs, ClientSession *cli, const char *line
     } else if (strcasecmp(cmd, "TEAM_CREATE") == 0) {
         cmd_team_create(gs, cli, arg1);
     } else if (strcasecmp(cmd, "TEAM_LIST") == 0) {
-        cmd_team_list(gs, cli);
+        if (strcasecmp(arg1, "UI") == 0) cmd_team_directory(gs, cli);
+        else cmd_team_list(gs, cli);
     } else if (strcasecmp(cmd, "TEAM_INFO") == 0) {
         cmd_team_info(gs, cli);
     } else if (strcasecmp(cmd, "TEAM_INVITE") == 0) {
@@ -159,7 +160,10 @@ static int handle_client_read(GameServer *gs, ClientSession *cli) {
         }
         if (strlen(cmd_line) == 0) continue;
 
-        printf("[CMD %s:%d] %s\n", cli->ip, cli->port, cmd_line);
+        /* Log command names only. LOGIN and REGISTER contain passwords. */
+        char verb[32] = "";
+        sscanf(cmd_line, "%31s", verb);
+        printf("[CMD %s:%d] %s\n", cli->ip, cli->port, verb);
         fflush(stdout);
 
         if (dispatch_command(gs, cli, cmd_line) < 0) {
@@ -170,8 +174,9 @@ static int handle_client_read(GameServer *gs, ClientSession *cli) {
 }
 
 int main(int argc, char *argv[]) {
-    if (argc != 2) {
-        fprintf(stderr, "Cu phap khoi dong: %s Port_Number\n", argv[0]);
+    int local = argc == 3 && strcmp(argv[2], "--local") == 0;
+    if (argc != 2 && !local) {
+        fprintf(stderr, "Cu phap khoi dong: %s Port_Number [--local]\n", argv[0]);
         fprintf(stderr, "Vi du: %s 5500\n", argv[0]);
         return 1;
     }
@@ -205,7 +210,7 @@ int main(int argc, char *argv[]) {
     struct sockaddr_in serv_addr;
     memset(&serv_addr, 0, sizeof(serv_addr));
     serv_addr.sin_family = AF_INET;
-    serv_addr.sin_addr.s_addr = htonl(INADDR_ANY);
+    serv_addr.sin_addr.s_addr = htonl(local ? INADDR_LOOPBACK : INADDR_ANY);
     serv_addr.sin_port = htons((uint16_t)port);
 
     if (bind(server_sock, (struct sockaddr *)&serv_addr, sizeof(serv_addr)) < 0) {
