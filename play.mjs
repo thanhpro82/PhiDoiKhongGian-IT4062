@@ -7,13 +7,19 @@ import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { createInterface } from 'node:readline';
+import { networkInterfaces } from 'node:os';
 
 process.chdir(fileURLToPath(new URL('.', import.meta.url)));
-const [host = '127.0.0.1', tcp = '5500', web = '8080'] = process.argv.slice(2);
+const args = process.argv.slice(2);
+const lan = args.includes('--lan');
+const positional = args.filter(arg => arg !== '--lan');
+const [host = '127.0.0.1', tcp = '5500', web = '8080'] = positional;
 if (![tcp, web].every(value => /^\d+$/.test(value) && +value > 0 && +value <= 65535))
-    throw new Error('Usage: node play.mjs [host tcp-port [web-port]]');
+    throw new Error('Usage: node play.mjs [--lan] [host tcp-port [web-port]]');
 const origin = 'http://127.0.0.1:' + web;
 const localHosts = new Set(['127.0.0.1:' + web, 'localhost:' + web]);
+const lanAddresses = () => Object.values(networkInterfaces()).flat().filter(info => info.family === 'IPv4' && !info.internal).map(info => info.address);
+const allowedHost = value => localHosts.has(value) || (lan && lanAddresses().some(address => value === address + ':' + web));
 
 async function startGame() {
     const windows = process.platform === 'win32';
@@ -43,7 +49,7 @@ async function startGame() {
         child.stdout.resume();
     });
 }
-if (process.argv.length === 2) await startGame();
+if (positional.length === 0) await startGame();
 
 const sessions = new Map();
 function openSession(res) {
@@ -85,7 +91,7 @@ const files = new Map(['index.html', 'game.js', 'art.js', 'style.css', 'sky.png'
 createServer(async (req, res) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Content-Security-Policy', "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'");
-    if (!localHosts.has(req.headers.host) || (req.headers.origin && req.headers.origin !== 'http://' + req.headers.host)
+    if (!allowedHost(req.headers.host) || (req.headers.origin && req.headers.origin !== 'http://' + req.headers.host)
         || req.headers['sec-fetch-site'] === 'cross-site') return res.writeHead(403).end();
     if (req.method === 'GET') {
         if (req.url === '/events') return openSession(res);
@@ -109,4 +115,10 @@ createServer(async (req, res) => {
         return;
     }
     res.writeHead(404).end();
-}).listen(+web, '127.0.0.1', () => console.log('Space Squadron  •  ' + origin + '  •  Ctrl+C to stop'));
+}).listen(+web, lan ? '0.0.0.0' : '127.0.0.1', () => {
+    console.log('Space Squadron | ' + origin + ' | Ctrl+C to stop');
+    if (lan) {
+        for (const address of lanAddresses()) console.log('Share: http://' + address + ':' + web);
+        console.log('LAN/VPN mode: use a trusted private network; do not expose this HTTP service to the public Internet.');
+    }
+});

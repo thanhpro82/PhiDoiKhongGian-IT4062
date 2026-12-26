@@ -93,18 +93,18 @@ Muốn demo đăng ký, dùng menu **1** với một tên mới (ví dụ `demo1
 | 5.2 | T1 | `17` → `Bravo` | T4, T5, T6 nhận `210 CHALLENGE \| Doi 'Alpha' ... thach dau doi 'Bravo'!` |
 | 5.3 | T4 | `18` → `Alpha` (hoặc `19` để từ chối) | `200 Da chap nhan thach dau! Tran #0` – mọi người nhận `210 BATTLE_START` |
 | 5.4 | T5 | `20` | Bảng HP/Armor của 6 phi thuyền + vũ khí của mình |
-| 5.5 | T1 | `21` → `pilot4` → `MISSILE` | 800 Dam: giáp hấp thụ trước (nếu pilot4 có 500 Armor → giáp về 0, HP −300), phần dư trừ HP – cả 2 đội nhận `210 BATTLE_HIT` |
-| 5.6 | T1 | `21` → `pilot2` → `CANNON30` | `400 Khong the tan cong phi thuyen cung doi!` |
+| 5.5 | T1 | `21` → `pilot4` → `MISSILE` | 950 Dam: giáp hấp thụ trước (nếu pilot4 có 500 Armor → giáp về 0, HP −450), phần dư trừ HP – cả 2 đội nhận `210 BATTLE_HIT` |
+| 5.6 | T1 | `21` → `pilot2` → `CANNON30` | `409 Wait for your turn.` |
 | 5.7 | T5 | `16` → `100` (sửa tàu giữa trận) | `409 Khong the sua chua tau khi dang trong tran dau!` |
 | 5.8 | T2 | `13` (rời đội giữa trận) | `409 Khong the roi doi khi doi dang trong tran dau!` |
-| 5.9 | Hai đội | Bắn qua lại bằng `CANNON30` / `LASER` / `MISSILE` | Tàu về HP 0 → `DA BI HA`, không thể bắn / bị bắn |
+| 5.9 | Hai đội | Bắn qua lại bằng `CANNON30` / `LASER` / `MISSILE` theo `BATTLE_TURN` (12s; menu `24` de pass) | Tàu về HP 0 → `DA BI HA`, không thể bắn / bị bắn |
 | 5.10 | — | Hạ tàu cuối cùng của một đội | Mọi người nhận `210 BATTLE_END \| ... CHIEN THANG! ... +1000 coin`; người bắn thấy `Thuong +1000 coin (So du: ...)`; `TEAM_LIST` trở lại `SAN SANG` |
 | 5.11 | Đội thắng | `4` (STATUS) | Coin của **mọi** thành viên đội thắng tăng 1000 |
 | 5.12 | Đội thua | `16` → `1000` | Sửa tàu (1 coin / 1 HP) sau trận |
 | 5.13 | T1, T4 | Vào trận mới, T5 chọn `22` | `403 Chi Doi truong moi co quyen dau hang!` |
 | 5.14 | T4 | `22` → `YES` | `200 Doi ban da dau hang`; mọi người nhận `210 BATTLE_END \| ... dau hang. Doi 'Alpha' CHIEN THANG! (... khong duoc thuong coin.)` |
 
-Mẹo bắn nhanh trong demo: tên lửa (800 Dam) + laze (100 Dam) hạ một tàu 1000 HP không giáp chỉ trong 3 phát.
+Mẹo bắn nhanh trong demo: tên lửa (950 Dam) + laze (400 Dam) hạ một tàu 1000 HP không giáp chỉ trong 2 phát.
 
 ## 6. Mất kết nối giữa trận (tính ổn định)
 

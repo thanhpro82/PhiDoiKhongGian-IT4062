@@ -30,7 +30,7 @@ static GameServer g_server;
  */
 #define SEND_STALL_BUDGET_MS 500
 
-static long long now_ms(void) {
+long long now_ms(void) {
 #ifdef _WIN32
     return (long long)GetTickCount64();
 #else
@@ -105,6 +105,7 @@ static int dispatch_command(GameServer *gs, ClientSession *cli, const char *line
     char arg2[64] = "";
     int parsed = sscanf(line, "%31s %63s %63s", cmd, arg1, arg2);
     if (parsed <= 0) return 0;
+    battle_tick(gs);
 
     if (strcasecmp(cmd, "REGISTER") == 0) {
         cmd_register(gs, cli, arg1, arg2);
@@ -165,6 +166,8 @@ static int dispatch_command(GameServer *gs, ClientSession *cli, const char *line
         cmd_battle_status(gs, cli, strcasecmp(arg1, "UI") == 0);
     } else if (strcasecmp(cmd, "ATTACK") == 0) {
         cmd_attack(gs, cli, arg1, arg2);
+    } else if (strcasecmp(cmd, "BATTLE_PASS") == 0) {
+        cmd_battle_pass(gs, cli);
     } else if (strcasecmp(cmd, "BATTLE_SURRENDER") == 0) {
         cmd_battle_surrender(gs, cli);
     } else if (strcasecmp(cmd, "QUIT") == 0 || strcasecmp(cmd, "EXIT") == 0) {
@@ -365,7 +368,7 @@ int main(int argc, char *argv[]) {
     fds[0].events = POLLIN;
 
     while (1) {
-        int ready = poll(fds, (nfds_t)(1 + g_server.client_count), -1);
+        int ready = poll(fds, (nfds_t)(1 + g_server.client_count), g_server.match_count ? 100 : -1);
         if (ready < 0) {
 #ifndef _WIN32
             if (errno == EINTR) continue;
@@ -378,6 +381,7 @@ int main(int argc, char *argv[]) {
         for (int k = 0; k < g_server.client_count; ++k) {
             g_server.clients[k].send_wait_ms = 0;
         }
+        battle_tick(&g_server);
 
         /* 1. Chap nhan ket noi moi */
         if (fds[0].revents & POLLIN) {

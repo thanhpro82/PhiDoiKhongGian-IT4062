@@ -6,9 +6,9 @@ const logo = title();
 const pages = {hangar: 'Hangar', squad: 'Squads', chest: 'Chests', shop: 'Shop', battle: 'Battle'};
 const prices = [
     ['AMMO30', 'ammo', '30mm ammo', '+50 rounds', 100],
-    ['LASER', 'laser', 'Laser cannon', '+1 cannon · needs power', 1000],
+    ['LASER', 'laser', 'Laser cannon', '400 DMG · needs power', 1000],
     ['POWER', 'laser', 'Power cell', '+10 laser charges', 100],
-    ['MISSILE', 'missile', 'Missile', '+1 missile', 2000],
+    ['MISSILE', 'missile', 'Missile', '950 DMG · single use', 2000],
     ['ARMOR_BASIC', 'armor', 'Basic armor', '+500 armor · 1 layer', 1000],
     ['ARMOR_REINFORCED', 'armor', 'Reinforced armor', '+1,500 armor · 1 layer', 2000]
 ];
@@ -176,11 +176,13 @@ function parseDirectory(text) {
 
 function parseMatch(text) {
     const data = text.split(' ').slice(1);
-    return [0,1].map(() => {
+    const sides = [0,1].map(() => {
         const name = data.shift(), count = +data.shift();
         const pilots = Array.from({length:count}, () => ({name:data.shift(),hp:+data.shift(),armor:+data.shift()}));
         return {name, pilots};
     });
+    const [,number,pilot,remaining] = data;
+    return {sides, number:+number, pilot, deadline: performance.now()+Number(remaining)};
 }
 
 async function sync(force = false) {
@@ -195,7 +197,7 @@ async function sync(force = false) {
         if (dirty) return;
         throw error;
     }
-    const signature = JSON.stringify([player, squads, mine, match]);
+    const signature = JSON.stringify([player, squads, mine, match && [match.sides,match.number,match.pilot]]);
     if (match && !battle) {
         page = 'battle';
         result = null;
@@ -212,6 +214,10 @@ async function sync(force = false) {
 
 function receive(line) {
     const [kind] = line.split(' ');
+    if (kind === 'BATTLE_TURN') {
+        refresh();
+        return;
+    }
     let message = line;
     if (kind === 'BATTLE_START') {
         const start = line.match(/Doi '(\S+)' vs Doi '(\S+)' bat dau!/);
@@ -376,8 +382,8 @@ function teamsList(challenges) {
     return others.map(t => {
         let control = '';
         if (t.busy) control = '<small>In battle</small>';
-        else if (challenges) control = t.sent ? '<small>Sent</small>' :
-            btn('challenge', 'Challenge','minor',t.name, !ship.hp && team.members.length === 1);
+        else if (challenges) control = t.count !== team.members.length ? '<small>Different squad size</small>' : t.sent ? '<small>Sent</small>' :
+            btn('challenge', `${t.count}v${t.count} challenge`,'minor',t.name, !ship.hp && team.members.length === 1);
         else if (!team) {
             if (t.count >= 3) control = '<small>Full</small>';
             else if (t.invited) control = btn('acceptInvite','Accept invite','minor primary',t.name);
@@ -442,12 +448,14 @@ function repair() {
 function lobby() {
     const lead = team?.leader === ship.name;
     const challenge = team?.challenge;
+    const rivalSize = directory.find(t => t.name === challenge)?.count;
+    const mismatch = challenge && rivalSize !== team?.members.length;
     return `<div class="panel wide">${section('battle','Battle',tool('refresh','refresh','Refresh challenges'))}
         ${result ? `<div class="outcome ${result.won ? 'won' : ''}"><h3>${result.won ? 'Victory!' : 'Defeat'}</h3>${esc(result.message)}</div>` : ''}
         ${!ship.hp ? `<p>Your ship is disabled. Repair the hull before flying again.</p>${btn('repair','Repair hull','primary')}` : ''}
-        ${!team ? '<p>Join or create a squad to challenge other pilots. Squads can fly with one to three ships.</p>'+go('squad','Find a squad','primary') :
-        `${challenge ? `<div class="challenge"><h3>Challenge from ${esc(challenge)}</h3>
-            ${lead ? `<div class="actions">${btn('accept','Accept','primary',challenge)}${btn('decline','Decline','danger',challenge)}</div>` : ''}</div>` : ''}
+        ${!team ? '<p>Join or create a squad for 1v1, 2v2 or 3v3 battles.</p>'+go('squad','Find a squad','primary') :
+        `<p>Match mode: <strong>${team.members.length}v${team.members.length}</strong>. All pilots must be online and have HP before starting.</p>${challenge ? `<div class="challenge"><h3>Challenge from ${esc(challenge)}</h3>
+            ${mismatch ? '<p>Squad sizes no longer match.</p>' : ''}${lead ? `<div class="actions">${btn('accept','Accept','primary',challenge,!!mismatch)}${btn('decline','Decline','danger',challenge)}</div>` : ''}</div>` : ''}
             ${lead ? `<h3>Rival squads</h3>${teamsList(true)}` :
             `<p>${esc(team.leader)} leads your squad and manages challenges. You’ll enter battle together when a challenge is accepted.</p>${go('shop','Equip ship')}`}`}
     </div>`;
@@ -455,8 +463,9 @@ function lobby() {
 
 function arena() {
     if (!battle) return lobby();
-    const mine = battle.find(side => side.name === team.name);
-    const rival = battle.find(side => side !== mine);
+    const mine = battle.sides.find(side => side.name === team.name);
+    const rival = battle.sides.find(side => side !== mine);
+    const myTurn = battle.pilot === ship.name && performance.now() < battle.deadline;
     if (!rival.pilots.some(p => p.name === target && p.hp))
         target = rival.pilots.find(p => p.hp)?.name;
     function sideView(side, enemy) {
@@ -464,18 +473,20 @@ function arena() {
         return `<div class="${enemy ? 'enemy' : ''}"><h3>${esc(side.name)}</h3>
             ${side.pilots.map(p => btn('target', `${sprite('fighter',palette)}<span><strong>${esc(p.name)}</strong>${meter(p.hp,1000)}
                 <small>${p.hp ? p.hp+' HP · '+p.armor+' armor' : 'Disabled'}</small></span>`,
-                'pilot-card '+(p.name === target ? 'focus' : ''),p.name,!enemy || !p.hp)).join('')}</div>`;
+                'pilot-card '+(p.name === target ? 'focus ' : '')+(p.name === battle.pilot ? 'active-pilot' : ''),p.name,!enemy || !p.hp)).join('')}</div>`;
     }
     return `<div class="panel wide arena">${section('battle','Live battle',tool('refresh','refresh','Refresh battle'))}
+        <div class="turn-banner ${myTurn ? 'your-turn' : ''}"><div><small>TURN ${battle.number}</small><strong>${myTurn ? 'YOUR TURN — choose a weapon' : 'Waiting for '+esc(battle.pilot)}</strong></div><strong id="turn-clock">${Math.max(0,Math.ceil((battle.deadline-performance.now())/1000))}s</strong></div>
         <div class="columns">${sideView(mine,false)}${sideView(rival,true)}</div>
         <p>${ship.hp ? 'Target · <strong>'+esc(target)+'</strong>' : 'Ship disabled · Spectating'}</p>
         <div class="attacks">${[
-            ['CANNON30','ammo','30mm',10,ship.ammo],
-            ['LASER','laser','Laser',100,ship.lasers && ship.power],
-            ['MISSILE','missile','Missile',800,ship.missiles]
+            ['CANNON30','ammo','30mm',200,ship.ammo],
+            ['LASER','laser','Laser',400,ship.lasers && ship.power],
+            ['MISSILE','missile','Missile',950,ship.missiles]
         ].map(([code,image,name,damage,left]) =>
-            btn('fire',`${icon(image)}${name} × ${left}<small>${damage} DMG</small>`,'',code,!ship.hp || !left || !target)
+            btn('fire',`${icon(image)}${name} × ${left}<small>${damage} DMG</small>`,'',code,!myTurn || !ship.hp || !left || !target)
         ).join('')}</div>
+        <div class="actions">${btn('pass','Pass turn','minor','',!myTurn)}${team.leader === ship.name ? btn('surrender','Surrender','minor danger') : ''}</div>
         <small class="latest">${esc(messages.find(m => m.kind === 'BATTLE_HIT' || m.kind === 'BATTLE_START')?.text || 'Select a rival ship to attack.')}</small>
     </div>`;
 }
@@ -502,7 +513,7 @@ function howTo() {
         <h3>${icon('chest')} Earn coins</h3><p>Answer the Vietnamese networking quizzes in Chests. Bronze pays 100, Silver 500 and Gold 2,000 coins.</p>
         <h3>${icon('shop')} Equip your ship</h3><p>Start with 1,000 HP and 50 rounds. Buy supplies in the shop. Armor absorbs damage before your hull. A repair costs one coin per HP.</p>
         <h3>${icon('squad')} Form a squad</h3><p>Create a squad or ask to join one. Leaders can invite pilots, approve requests and challenge rival squads. To play locally, sign in with a second account in another tab.</p>
-        <h3>${icon('battle')} Win a battle</h3><p>Select a rival and choose an attack. Use the shop or earn coins if you run out. Disable every rival ship to win. Repair and buy armor after the match.</p></div>`);
+        <h3>${icon('battle')} Win a battle</h3><p>Each team alternates one pilot at a time. You have 12 seconds to choose a target and attack or pass. Missed turns pass automatically. Use the shop or earn coins if you run out. Disable every rival ship to win. Repair and buy armor after the match.</p></div>`);
 }
 function promptName(action, label, placeholder, submit) {
     dialog(label,`<form id="name" data-action="${action}"><input name="value" maxlength="31" required autocomplete="off" placeholder="${placeholder}" aria-label="${placeholder}">
@@ -561,6 +572,8 @@ async function action(key, value) {
         case 'buy': await change('SHOP_BUY '+value,prices.find(p => p[0] === value)[2]+' purchased.'); break;
         case 'target': target = value; render(); break;
         case 'fire': await change('ATTACK '+target+' '+value); break;
+        case 'pass': await change('BATTLE_PASS'); break;
+        case 'surrenderNow': await change('BATTLE_SURRENDER'); break;
         case 'signout': await request('LOGOUT'); reset(); break;
         case 'quit': {
             // QUIT closes the event stream as well as the game socket.
@@ -607,7 +620,17 @@ document.addEventListener('click', event => {
             team.leader === ship.name ? esc(team.members[1])+' will become leader.' : esc(team.name),'leaveNow'); break;
         case 'resume': quiz(); break;
         case 'repair': repair(); break;
-        default: run(() => action(key,value));
+        case 'surrender': confirmAction('Surrender?', 'Your squad will lose the match.', 'surrenderNow'); break;
+        default: {
+            const currentTurn = battle?.number, chosenTarget = target;
+            run(() => {
+                if (key === 'fire' || key === 'pass') {
+                    if (!battle || battle.number !== currentTurn || battle.pilot !== ship.name || performance.now() >= battle.deadline) return;
+                    if (key === 'fire') return change('ATTACK '+chosenTarget+' '+value);
+                }
+                return action(key,value);
+            });
+        }
     }
 });
 
@@ -642,5 +665,12 @@ window.addEventListener('pageshow', e => { if (e.persisted) { offline(); connect
 setInterval(() => {
     if (!document.hidden && ship && (page === 'squad' || page === 'battle' || battle)) refresh();
 }, 4500);
+setInterval(() => {
+    const clock = $('#turn-clock');
+    if (!clock || !battle) return;
+    const left = Math.max(0,Math.ceil((battle.deadline-performance.now())/1000));
+    clock.textContent = left+'s';
+    if (!left) document.querySelectorAll('[data-action="fire"],[data-action="pass"]').forEach(b => b.disabled = true);
+}, 200);
 render();
 connect();

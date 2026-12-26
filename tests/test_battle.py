@@ -104,7 +104,61 @@ def run():
             finally:
                 for cl in c.values():
                     cl.close()
+            matchmaking(port)
     print("\nALL BATTLE END-TO-END TESTS PASSED!")
+
+
+def matchmaking(port):
+    names = ["ma1", "ma2", "ma3", "mb1", "mb2", "mb3"]
+    c = {n: TestClient(n, port) for n in names}
+    try:
+        for n, client in c.items():
+            expect(client, f"REGISTER {n} pw", 201)
+            expect(client, f"LOGIN {n} pw", 200)
+        a, b = c["ma1"], c["mb1"]
+        expect(a, "TEAM_CREATE MatchA", 201)
+        expect(b, "TEAM_CREATE MatchB", 201)
+
+        def join(leader, member, team):
+            expect(leader, f"TEAM_INVITE {member}", 200)
+            expect(c[member], f"TEAM_ACCEPT_INVITE {team}", 200)
+
+        def reject_mismatch():
+            expect(a, "CHALLENGE_SEND MatchB", 409, "Squad sizes must match")
+            expect(b, "CHALLENGE_SEND MatchA", 409, "Squad sizes must match")
+
+        def start_and_finish(size):
+            expect(b, "CHALLENGE_ACCEPT MatchA", 200)
+            expect(a, "BATTLE_STATUS UI", 200, f"MatchA {size}", f"MatchB {size}")
+            expect(b, "BATTLE_SURRENDER", 200)
+            expect(a, "BATTLE_STATUS", 404)
+
+        expect(a, "CHALLENGE_SEND MatchB", 200)
+        start_and_finish(1)
+        # Challenge becomes invalid when the roster changes before acceptance.
+        expect(a, "CHALLENGE_SEND MatchB", 200)
+        join(b, "mb2", "MatchB")
+        reject_mismatch()  # 1v2 and 2v1
+        expect(b, "CHALLENGE_ACCEPT MatchA", 409, "Squad sizes must match")
+        expect(a, "BATTLE_STATUS", 404)
+        join(b, "mb3", "MatchB")
+        reject_mismatch()  # 1v3 and 3v1
+        expect(b, "CHALLENGE_ACCEPT MatchA", 409, "Squad sizes must match")
+        join(a, "ma2", "MatchA")
+        reject_mismatch()  # 2v3 and 3v2
+        expect(c["mb3"], "TEAM_LEAVE", 200)
+        start_and_finish(2)
+        join(a, "ma3", "MatchA")
+        join(b, "mb3", "MatchB")
+        expect(a, "CHALLENGE_SEND MatchB", 200)
+        expect(c["mb3"], "LOGOUT", 200)
+        expect(b, "CHALLENGE_ACCEPT MatchA", 409, "All pilots")
+        expect(c["mb3"], "LOGIN mb3 pw", 200)
+        start_and_finish(3)
+        print("[PASS] 21. 1v1, 2v2, 3v3 accepted; all unequal sizes, stale rosters and offline starting pilots rejected")
+    finally:
+        for client in c.values():
+            client.close()
 
 
 def scenario(c, workdir, port):
@@ -112,7 +166,7 @@ def scenario(c, workdir, port):
 
     # 1. Unauthenticated
     for cmd in ["CHALLENGE_SEND Blue", "CHALLENGE_ACCEPT Red", "CHALLENGE_DECLINE Red",
-                "BATTLE_STATUS", "ATTACK b1 CANNON30", "BATTLE_SURRENDER"]:
+                "BATTLE_STATUS", "ATTACK b1 CANNON30", "BATTLE_SURRENDER", "BATTLE_PASS"]:
         expect(r1, cmd, 401)
     print("[PASS] 1. Unauthenticated 401 checks")
 
@@ -149,6 +203,11 @@ def scenario(c, workdir, port):
     expect(lone, "BATTLE_SURRENDER", 404)
     print("[PASS] 3. BATTLE_STATUS / ATTACK / BATTLE_SURRENDER outside a match")
 
+    # Green temporarily forms a two-pilot squad to exercise equal-size invite conflicts.
+    expect(r1, "CHALLENGE_SEND Green", 409, "Squad sizes must match")
+    expect(g1, "CHALLENGE_SEND Red", 409, "Squad sizes must match")
+    expect(g1, "TEAM_INVITE lone", 200)
+    expect(lone, "TEAM_ACCEPT_INVITE Green", 200)
     # 4. Sending a challenge + 210 push to the whole target team
     expect(r1, "CHALLENGE_SEND Blue", 200)
     notes_with(b1, "CHALLENGE", "Red", "CHALLENGE_ACCEPT Red")
@@ -169,6 +228,8 @@ def scenario(c, workdir, port):
     notes_with(g1, "tu choi", "Red")
     expect(r1, "CHALLENGE_DECLINE Green", 404)
     print("[PASS] 5. CHALLENGE_DECLINE + 210 notice to challenger leader")
+
+    expect(lone, "TEAM_LEAVE", 200)
 
     # 6. CHALLENGE_ACCEPT validation and match start
     expect(b1, "CHALLENGE_ACCEPT Green", 404)
@@ -202,9 +263,8 @@ def scenario(c, workdir, port):
     expect(r1, "ATTACK r1 CANNON30", 400)
     expect(r1, "ATTACK g1 CANNON30", 404)
     expect(r1, "ATTACK ghost CANNON30", 404)
-    expect(r2, "ATTACK b1 CANNON30", 403, "Het dan")
-    expect(r2, "ATTACK b1 LASER", 403, "khong co phao laze")
-    expect(r2, "ATTACK b1 MISSILE", 403, "Het ten lua")
+    expect(r2, "ATTACK b1 CANNON30", 409, "Wait for your turn")
+    expect(b1, "BATTLE_PASS", 409, "Wait for your turn")
     expect(g1, "ATTACK b1 CANNON30", 409)
     print("[PASS] 8. ATTACK validation (syntax, teammates, outsiders, ammo)")
 
@@ -219,22 +279,32 @@ def scenario(c, workdir, port):
         expect(r1, "BATTLE_STATUS", 200, "b1[HP 1000/1000, Armor 500]", "Phao30mm 1 (50 vien)")
     finally:
         blocked_path.rmdir()
-    resp = expect(r1, "ATTACK b1 cannon30", 200, "Dam 10", "giap hap thu 10", "HP -0",
-                  "HP 1000/1000, Armor 490", "CANNON30 con lai: 49")
+    resp = expect(r1, "ATTACK b1 cannon30", 200, "Dam 200", "giap hap thu 200", "HP -0",
+                  "HP 1000/1000, Armor 300", "CANNON30 con lai: 49")
     for cl in (r2, b1, b2):
         notes_with(cl, "BATTLE_HIT", "'r1'", "'b1'", "CANNON30")
     no_notes(r1, "BATTLE_HIT")
 
-    expect(r1, "ATTACK b1 MISSILE", 200, "Dam 800", "giap hap thu 490", "HP -310",
-           "HP 690/1000, Armor 0", "MISSILE con lai: 3")
-    notes_with(b1, "BATTLE_HIT", "MISSILE", "HP 690/1000")
+    expect(r1, "ATTACK b1 MISSILE", 409, "Wait for your turn")
+    expect(b1, "BATTLE_PASS", 200)
+    expect(r2, "ATTACK b1 CANNON30", 403, "Het dan")
+    expect(r2, "ATTACK b1 LASER", 403, "khong co phao laze")
+    expect(r2, "ATTACK b1 MISSILE", 403, "Het ten lua")
+    expect(r2, "BATTLE_PASS", 200)
+    expect(b2, "BATTLE_PASS", 200)
+    expect(r1, "ATTACK b1 MISSILE", 200, "Dam 950", "giap hap thu 300", "HP -650",
+           "HP 350/1000, Armor 0", "MISSILE con lai: 3")
+    notes_with(b1, "BATTLE_HIT", "MISSILE", "HP 350/1000")
     print("[PASS] 9. CANNON30/MISSILE damage + Armor absorption + 210 broadcast")
 
     # 10. Destroying a ship (HP clamps at 0)
-    expect(r1, "ATTACK b2 LASER", 200, "Dam 100", "HP -15", "HP 0/1000", "DA BI HA", "LASER con lai: 9")
+    expect(b1, "BATTLE_PASS", 200)
+    expect(r2, "BATTLE_PASS", 200)
+    expect(b2, "BATTLE_PASS", 200)
+    expect(r1, "ATTACK b2 LASER", 200, "Dam 400", "HP -15", "HP 0/1000", "DA BI HA", "LASER con lai: 9")
     notes_with(b2, "BATTLE_HIT", "DA BI HA")
     expect(b2, "ATTACK r1 CANNON30", 403, "da bi ha")
-    expect(r1, "ATTACK b2 CANNON30", 409, "da bi ha")
+    expect(r1, "ATTACK b2 CANNON30", 409, "Wait for your turn")
     st = expect(b1, "BATTLE_STATUS", 200, "Doi 'Blue' (con 1/2 tau)")
     assert "b2[HP 0/1000, Armor 0, DA BI HA]" in st, st
     print("[PASS] 10. Ship destruction, HP floor 0, dead ships cannot fire / be hit")
@@ -249,13 +319,16 @@ def scenario(c, workdir, port):
     print("[PASS] 10b. SHIP_REPAIR / armor purchase blocked during a match, ammo allowed")
 
     # 11. Counter-attack from the other team
-    expect(b1, "ATTACK r1 CANNON30", 200, "HP 990/1000")
-    notes_with(r1, "BATTLE_HIT", "'b1'", "HP 990/1000")
+    expect(b1, "ATTACK r1 CANNON30", 200, "HP 800/1000")
+    notes_with(r1, "BATTLE_HIT", "'b1'", "HP 800/1000")
     expect(b2, "BATTLE_SURRENDER", 403, "Doi truong")  # only the leader may surrender
     expect(g1, "BATTLE_SURRENDER", 409)                # Green is not in a match
     print("[PASS] 11. Counter-attack; BATTLE_SURRENDER is leader-only")
 
     # 12. Victory: last enemy ship destroyed -> match ends and unlocks both teams
+    expect(r2, "BATTLE_PASS", 200)
+    expect(b1, "BATTLE_PASS", 200)
+    expect(r1, "ATTACK b2 CANNON30", 409, "da bi ha")
     resp = expect(r1, "ATTACK b1 MISSILE", 200, "HP 0/1000", "CHIEN THANG", "Thuong +1000 coin",
                   "So du: 5900")
     for cl in (r1, r2, b1, b2):
@@ -269,7 +342,7 @@ def scenario(c, workdir, port):
 
     # 13. Persistence of ship state after every shot
     r1s, b1s, b2s = read_ship(workdir, "r1"), read_ship(workdir, "b1"), read_ship(workdir, "b2")
-    assert (r1s["hp"], r1s["ammo30"], r1s["laser_charges"], r1s["missiles"]) == (990, 99, 9, 2), r1s
+    assert (r1s["hp"], r1s["ammo30"], r1s["laser_charges"], r1s["missiles"]) == (800, 99, 9, 2), r1s
     assert (b1s["hp"], b1s["armor"], b1s["armor_layers"], b1s["ammo30"]) == (0, 0, 0, 49), b1s
     assert b2s["hp"] == 0, b2s
     # Victory reward: +1000 for EVERY member of the winning team (r1: 5000 - 100 ammo + 1000)
@@ -278,20 +351,21 @@ def scenario(c, workdir, port):
     print("[PASS] 13. Ship state + victory reward persisted to accounts.txt")
 
     # 14. Match slot reuse + repair + armor re-purchase after depletion
+    expect(r1, "TEAM_KICK r2", 200)  # Change to 1v1 after the 2v2 battle.
     expect(r1, "CHALLENGE_SEND Green", 200)
     g1.drain_notifications()
     expect(g1, "CHALLENGE_ACCEPT Red", 200, "Tran #0")
-    expect(r1, "ATTACK g1 MISSILE", 200, "HP 200/1000")
+    expect(r1, "ATTACK g1 MISSILE", 200, "HP 50/1000")
+    expect(g1, "BATTLE_PASS", 200)
     expect(r1, "ATTACK g1 MISSILE", 200, "HP 0/1000", "CHIEN THANG", "So du: 6900")
     notes_with(g1, "BATTLE_END", "'Red' CHIEN THANG")
     assert read_ship(workdir, "g1")["coins"] == 0
     expect(b1, "SHIP_REPAIR 1000", 403)  # b1 has 0 coins
-    expect(r1, "SHIP_REPAIR 10", 200, "HP: 1000/1000")
+    expect(r1, "SHIP_REPAIR 200", 200, "HP: 1000/1000")
     print("[PASS] 14. Match slot reused after release, post-battle repair")
 
     # 15. Team can leave/kick again once the match has ended
     expect(b2, "TEAM_LEAVE", 200)
-    expect(r1, "TEAM_KICK r2", 200)
     print("[PASS] 15. Team lifecycle unlocked after match")
     for cl in c.values():
         cl.drain_notifications()
@@ -338,8 +412,8 @@ def scenario(c, workdir, port):
     print("[PASS] 19. LOGOUT mid-match -> forfeit")
 
     # 19b. Winning by forfeit pays no reward (prevents coin farming with a throwaway team)
-    assert read_ship(workdir, "r1")["coins"] == 6890, read_ship(workdir, "r1")
-    assert read_ship(workdir, "r2")["coins"] == 2000, read_ship(workdir, "r2")
+    assert read_ship(workdir, "r1")["coins"] == 6700, read_ship(workdir, "r1")
+    assert read_ship(workdir, "r2")["coins"] == 1000, read_ship(workdir, "r2")
     print("[PASS] 19b. No victory reward when the opponent forfeits")
 
     # 20. BATTLE_SURRENDER: leader gives up, opponent wins immediately, no reward
@@ -355,8 +429,8 @@ def scenario(c, workdir, port):
     expect(r1, "BATTLE_SURRENDER", 409)
     expect(r2b, "ATTACK r1 CANNON30", 409)
     assert "DANG DAU" not in expect(r1, "TEAM_LIST", 200)
-    assert read_ship(workdir, "r2")["coins"] == 2000, read_ship(workdir, "r2")
-    assert read_ship(workdir, "r1")["coins"] == 6890, read_ship(workdir, "r1")
+    assert read_ship(workdir, "r2")["coins"] == 1000, read_ship(workdir, "r2")
+    assert read_ship(workdir, "r1")["coins"] == 6700, read_ship(workdir, "r1")
     print("[PASS] 20. BATTLE_SURRENDER ends the match, opponent wins without reward")
 
 

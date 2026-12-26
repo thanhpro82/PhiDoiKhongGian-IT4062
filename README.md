@@ -26,6 +26,18 @@ Nút chuông mở thông báo. Nút thoát cho phép đăng xuất hoặc ngắt
 
 Nếu đã chạy bản TCP server hiện tại trên máy này hoặc một máy khác, dùng `node play.mjs 127.0.0.1 5500 8080` và thay địa chỉ IP, cổng TCP, cổng web theo nhu cầu. Mỗi máy người chơi mở giao diện trên địa chỉ cục bộ của mình. Nếu thử đủ 6 người trên cùng một máy, chia tab giữa hai trình duyệt để tránh giới hạn kết nối HTTP của trình duyệt. Giao thức TCP của dự án dùng văn bản thuần, chỉ nên chạy trên mạng thực hành tin cậy.
 
+### Multiplayer on multiple computers
+
+On the host computer, run:
+
+```bash
+node play.mjs --lan
+```
+
+The terminal prints the available LAN URLs (for example `http://192.168.1.12:8080`). Players on other computers connected to the same network can open that URL in a browser and sign in with separate accounts. Only the host needs Node.js and the game files. Allow TCP port 8080 on the host's private-network firewall if prompted. Keep the host terminal running. For computers on different networks, use an existing trusted private VPN with routing to the host and open its VPN address. Do not expose the HTTP or TCP ports to the public internet: this project uses plaintext transport and credentials.
+
+To connect the shared web gateway to an existing TCP server: `node play.mjs --lan SERVER_IP 5500 8080`.
+
 ## 1. Cấu trúc thư mục dự án
 
 ```
@@ -73,7 +85,7 @@ PhiDoiKhongGian-IT4062/
 - **Đội chơi:** Tối đa **3 người chơi / đội**, mỗi người chỉ thuộc 1 đội. Người tạo đội là **Đội trưởng** (có quyền mời, phê duyệt yêu cầu vào đội, đuổi thành viên, gửi/chấp nhận/từ chối thách đấu). Đội trưởng rời đội → quyền chuyển cho thành viên kế tiếp; đội không còn ai → giải tán.
 - **Phi thuyền khởi đầu:**
   - `HP = 1000` (tối đa `1000`), `Armor = 0`
-  - `1` khẩu pháo tự động 30mm với `50` viên đạn (`Dam = 10` / viên)
+  - `1` khẩu pháo tự động 30mm với `50` viên đạn (`Dam = 200` / viên)
   - Giới hạn trang bị: tối đa **4 khẩu pháo** (tổng pháo 30mm + pháo laze), **4 tên lửa**, **2 lớp giáp**.
 - **Rương kho báu (Quiz):** trả lời đúng câu hỏi (không phân biệt hoa thường) để nhận thưởng
   - Rương Đồng (`BRONZE`): `+100 coin`
@@ -82,15 +94,17 @@ PhiDoiKhongGian-IT4062/
   - Mỗi lúc chỉ có 1 câu hỏi đang mở: phải trả lời trước khi mở rương khác (chống đổi câu hỏi). Trả lời sai thì mất rương.
 - **Cửa hàng & Sửa chữa:**
   - Đạn pháo tự động 30mm: `100 coin / thùng 50 viên`
-  - Pháo laze (`Dam = 100`): `1000 coin / khẩu`
+  - Pháo laze (`Dam = 400`): `1000 coin / khẩu`
   - Bộ nguồn pháo laze (`10` lần bắn, cần có pháo laze): `100 coin / bộ`
-  - Tên lửa (`Dam = 800`): `2000 coin / quả`
+  - Tên lửa (`Dam = 950`): `2000 coin / quả`
   - Giáp cơ bản (`Armor = 500`): `1000 coin`
   - Giáp tăng cường (`Armor = 1500`): `2000 coin`
   - Sửa chữa tàu: `1 coin / 1 HP`
 - **Chiến đấu:**
   - Đội trưởng gửi lời thách đấu, đội trưởng đối phương chấp nhận hoặc từ chối. Cả 2 đội bị khóa thành viên trong suốt trận.
+  - Chỉ hỗ trợ **1v1, 2v2, 3v3**. Hai đội phải có cùng số thành viên khi thách đấu và khi chấp nhận. Tất cả phi công phải trực tuyến và có HP lớn hơn 0 khi bắt đầu trận. Nếu thay đổi đội hình trước khi chấp nhận, phải cân bằng lại số thành viên hoặc từ chối lời mời.
   - Mỗi lệnh `ATTACK` bắn 1 phát: `CANNON30` tốn 1 viên đạn, `LASER` tốn 1 lần bắn nguồn laze, `MISSILE` tốn 1 quả tên lửa.
+  - Turn-based PvP: the challenging team acts first. Teams alternate, rotating through living online pilots. The active pilot has 12 seconds to fire once or use `BATTLE_PASS`; timeout automatically advances the turn. Out-of-turn attacks and passes are rejected. If a team has no living online pilot, it forfeits without a reward.
   - 1 điểm `Armor` hấp thụ (và bị tiêu hao) 1 điểm `Dam`; sát thương dư trừ vào `HP` (không âm).
   - Phi thuyền `HP == 0` bị hạ: không thể bắn và không bị nhắm bắn. Đội nào bị hạ toàn bộ phi thuyền trước sẽ **thua cuộc**.
   - **Thưởng chiến thắng:** hạ toàn bộ đối phương → **mỗi thành viên** đội thắng nhận **+1000 coin**. Thắng do đối phương bỏ cuộc / đầu hàng không có thưởng.

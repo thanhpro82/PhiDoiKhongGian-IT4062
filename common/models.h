@@ -60,6 +60,11 @@ typedef struct {
     int active;
     int team_a_id;
     int team_b_id;
+    int turn_side;
+    int turn_user;
+    int next_member[2];
+    unsigned int turn_number;
+    long long turn_deadline;
 } Match;
 
 typedef struct {

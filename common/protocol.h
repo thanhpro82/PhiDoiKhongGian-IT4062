@@ -28,9 +28,10 @@
 #define SHIP_MAX_ARMOR_LAYERS   2   /* Toi da 2 lop giap */
 
 /* Sat thuong vu khi */
-#define DAM_CANNON30            10
-#define DAM_LASER               100
-#define DAM_MISSILE             800
+#define DAM_CANNON30            200
+#define DAM_LASER               400
+#define DAM_MISSILE             950
+#define BATTLE_TURN_MS          12000
 
 /* Gia mua trang bi & sua chua (coin) */
 #define COST_AMMO30_BOX         100     /* 100 coin / thung 50 vien */

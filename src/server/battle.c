@@ -5,9 +5,8 @@
  * Tham khao dac ta lenh trong docs/PROTOCOL.md (Muc 2.5)
  *
  * Luat chien dau:
- *   - CANNON30: can >= 1 khau phao 30mm, ton 1 vien ammo30, Dam = 10
- *   - LASER   : can >= 1 khau phao laze, ton 1 laser_charges, Dam = 100
- *   - MISSILE : ton 1 qua ten lua, Dam = 800
+ *   - Moi luot mot phat ban. Hai doi luan phien, thanh vien xoay vong.
+ *   - Sat thuong va thoi gian luot duoc dinh nghia trong protocol.h.
  *   - Moi 1 diem Armor hap thu (va bi tieu hao) 1 diem Dam; sat thuong du tru vao HP (HP >= 0).
  *     Khi Armor ve 0, so lop giap duoc reset de phi cong co the mua lai giap.
  *   - Phi thuyen HP == 0 la "da bi ha": khong the ban va khong the bi nham ban.
@@ -75,7 +74,7 @@ static int team_alive_count(const GameServer *gs, int tid) {
 
 static int user_is_online(const GameServer *gs, int uid) {
     for (int i = 0; i < gs->client_count; ++i) {
-        if (gs->clients[i].user_idx == uid) return 1;
+        if (gs->clients[i].user_idx == uid && !gs->clients[i].closing) return 1;
     }
     return 0;
 }
@@ -166,6 +165,74 @@ static void match_finish(GameServer *gs, int mid, const char *announce) {
 
     printf("[BATTLE] Tran #%d ket thuc.\n", mid);
     fflush(stdout);
+}
+
+/* Alternate teams; within each team, rotate through living online pilots.
+ * Offline ships remain valid targets. If a side has no living online pilot,
+ * it forfeits without a victory reward. */
+static int eligible(const GameServer *gs, int uid) {
+    return uid >= 0 && gs->users[uid].ship.hp > 0 && user_is_online(gs, uid);
+}
+
+static int team_can_act(const GameServer *gs, int tid) {
+    const Team *t = &gs->teams[tid];
+    for (int i = 0; i < t->member_count; ++i)
+        if (eligible(gs, auth_find_user(gs, t->members[i]))) return 1;
+    return 0;
+}
+
+static void start_turn(GameServer *gs, int mid, int side) {
+    Match *m = &gs->matches[mid];
+    int tid = side ? m->team_b_id : m->team_a_id;
+    int opp = side ? m->team_a_id : m->team_b_id;
+    Team *t = &gs->teams[tid];
+    char note[320];
+    for (int i = 0; i < t->member_count; ++i) {
+        int index = (m->next_member[side] + i) % t->member_count;
+        int uid = auth_find_user(gs, t->members[index]);
+        if (!eligible(gs, uid)) continue;
+        m->next_member[side] = (index + 1) % t->member_count;
+        m->turn_side = side;
+        m->turn_user = uid;
+        m->turn_number++;
+        m->turn_deadline = now_ms() + BATTLE_TURN_MS;
+        snprintf(note, sizeof(note), "210 BATTLE_TURN %u %s %s %d\n",
+                 m->turn_number, t->name, gs->users[uid].username, BATTLE_TURN_MS);
+        notify_team(gs, m->team_a_id, note);
+        notify_team(gs, m->team_b_id, note);
+        return;
+    }
+    if (!team_can_act(gs, opp)) {
+        snprintf(note, sizeof(note), "210 BATTLE_END | Tran #%d bi huy: no living online pilots.\n", mid);
+    } else snprintf(note, sizeof(note),
+             "210 BATTLE_END | Tran #%d ket thuc: Doi '%s' bo cuoc (no living online pilot). Doi '%s' CHIEN THANG!\n",
+             mid, t->name, gs->teams[opp].name);
+    match_finish(gs, mid, note);
+}
+
+void battle_tick(GameServer *gs) {
+    for (int i = 0; i < MAX_MATCHES; ++i) {
+        Match *m = &gs->matches[i];
+        if (m->active && (now_ms() >= m->turn_deadline || !eligible(gs, m->turn_user)))
+            start_turn(gs, i, 1 - m->turn_side);
+    }
+}
+
+void cmd_battle_pass(GameServer *gs, ClientSession *cli) {
+    User *u = require_logged_in(gs, cli);
+    if (!u) return;
+    if (!team_in_match(gs, u->team_id)) {
+        send_to_client(cli, "409 No active battle.\n");
+        return;
+    }
+    int mid = gs->teams[u->team_id].match_id;
+    Match *m = &gs->matches[mid];
+    if (m->turn_user != cli->user_idx) {
+        send_to_client(cli, "409 Wait for your turn.\n");
+        return;
+    }
+    send_to_client(cli, "200 Turn passed.\n");
+    start_turn(gs, mid, 1 - m->turn_side);
 }
 
 /*
@@ -292,6 +359,10 @@ void cmd_challenge_send(GameServer *gs, ClientSession *cli, const char *target_t
         send_to_client(cli, resp);
         return;
     }
+    if (mine->member_count != opp->member_count) {
+        send_to_client(cli, "409 Squad sizes must match (1v1, 2v2 or 3v3).\n");
+        return;
+    }
 
     challenge_drop_if_stale(gs, my_tid);
     if (strcmp(mine->pending_challenger, opp->name) == 0) {
@@ -365,6 +436,11 @@ void cmd_challenge_accept(GameServer *gs, ClientSession *cli, const char *from_t
         send_to_client(cli, resp);
         return;
     }
+    /* Rosters may have changed since the challenge was sent. */
+    if (mine->member_count != from->member_count) {
+        send_to_client(cli, "409 Squad sizes must match (1v1, 2v2 or 3v3).\n");
+        return;
+    }
     if (team_alive_count(gs, my_tid) == 0) {
         send_to_client(cli, "409 Doi ban khong con phi thuyen nao con HP! Hay sua chua tau truoc.\n");
         return;
@@ -380,6 +456,17 @@ void cmd_challenge_accept(GameServer *gs, ClientSession *cli, const char *from_t
         send_to_client(cli, resp);
         return;
     }
+    if (!team_can_act(gs, my_tid) || !team_can_act(gs, from_tid)) {
+        send_to_client(cli, "409 Both squads need a living online pilot.\n");
+        return;
+    }
+    if (team_alive_count(gs, my_tid) != mine->member_count ||
+        team_alive_count(gs, from_tid) != from->member_count ||
+        team_online_count(gs, my_tid) != mine->member_count ||
+        team_online_count(gs, from_tid) != from->member_count) {
+        send_to_client(cli, "409 All pilots on both squads must be online and have HP before battle.\n");
+        return;
+    }
 
     int mid = match_alloc(gs);
     if (mid < 0) {
@@ -388,6 +475,7 @@ void cmd_challenge_accept(GameServer *gs, ClientSession *cli, const char *from_t
     }
 
     Match *m = &gs->matches[mid];
+    memset(m, 0, sizeof(*m));
     m->active = 1;
     m->team_a_id = from_tid;    /* Doi gui thach dau */
     m->team_b_id = my_tid;      /* Doi chap nhan */
@@ -413,6 +501,7 @@ void cmd_challenge_accept(GameServer *gs, ClientSession *cli, const char *from_t
              mid, from->name, mine->name);
     notify_team(gs, from_tid, note);
     notify_team_except(gs, my_tid, u->username, note);
+    start_turn(gs, mid, 0);
 }
 
 void cmd_challenge_decline(GameServer *gs, ClientSession *cli, const char *from_team) {
@@ -503,6 +592,9 @@ void cmd_battle_status(GameServer *gs, ClientSession *cli, int for_ui) {
         append_fmt(resp, sizeof(resp) - 1, &pos, "200 BATTLE_STATUS");
         append_ui_team(gs, m->team_a_id, resp, sizeof(resp) - 1, &pos);
         append_ui_team(gs, m->team_b_id, resp, sizeof(resp) - 1, &pos);
+        long long remaining = m->turn_deadline - now_ms();
+        append_fmt(resp, sizeof(resp) - 1, &pos, " TURN %u %s %lld",
+                   m->turn_number, gs->users[m->turn_user].username, remaining > 0 ? remaining : 0);
         resp[pos++] = '\n';
         resp[pos] = '\0';
         send_to_client(cli, resp);
@@ -511,6 +603,8 @@ void cmd_battle_status(GameServer *gs, ClientSession *cli, int for_ui) {
     append_fmt(resp, sizeof(resp) - 1, &pos, "200 BATTLE_STATUS | Tran #%d", mid);
     append_team_ships(gs, m->team_a_id, resp, sizeof(resp) - 1, &pos);
     append_team_ships(gs, m->team_b_id, resp, sizeof(resp) - 1, &pos);
+    append_fmt(resp, sizeof(resp) - 1, &pos, " | TURN %u %s",
+               m->turn_number, gs->users[m->turn_user].username);
     append_fmt(resp, sizeof(resp) - 1, &pos,
                " | Vu khi cua ban: Phao30mm %d (%d vien), PhaoLaze %d (%d lan ban), TenLua %d",
                u->ship.cannon30_cnt, u->ship.ammo30,
@@ -649,6 +743,10 @@ void cmd_attack(GameServer *gs, ClientSession *cli, const char *target_user, con
         return;
     }
     int mid = gs->teams[my_tid].match_id;
+    if (gs->matches[mid].turn_user != cli->user_idx) {
+        send_to_client(cli, "409 Wait for your turn.\n");
+        return;
+    }
     int opp_tid = match_opponent(gs, my_tid);
     if (!team_valid(gs, opp_tid) || !team_has_member(&gs->teams[opp_tid], target_user)) {
         snprintf(resp, sizeof(resp),
@@ -755,6 +853,8 @@ void cmd_attack(GameServer *gs, ClientSession *cli, const char *target_user, con
                  "Toan bo phi thuyen doi '%s' da bi ha. Moi thanh vien doi thang +%d coin.\n",
                  mid, gs->teams[my_tid].name, gs->teams[opp_tid].name, REWARD_BATTLE_WIN);
         match_finish(gs, mid, announce);
+    } else {
+        start_turn(gs, mid, 1 - gs->matches[mid].turn_side);
     }
 }
 

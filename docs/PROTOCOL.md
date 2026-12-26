@@ -71,13 +71,17 @@ Giao thức chạy trên **TCP**, định dạng dòng văn bản kết thúc b�
 - `CHALLENGE_DECLINE <from_team>` — *(Đội trưởng)* Từ chối lời mời thách đấu
 - `BATTLE_STATUS` — Xem trạng thái trận đấu hiện tại (HP/Armor của 2 đội)
 - `BATTLE_STATUS UI` — Trả về `200 BATTLE_STATUS` và hai nhóm liên tiếp, cách nhau bằng khoảng trắng. Mỗi nhóm gồm tên đội, số thành viên, rồi một bộ `username hp armor` cho mỗi thành viên.
+- `BATTLE_STATUS UI` appends `TURN <turn_number> <active_username> <remaining_ms>` after both teams. The CLI status includes the turn number and active pilot.
+- `BATTLE_PASS` - End the active pilot's turn without firing (`409` when it is not your turn).
 - `ATTACK <target_username> <CANNON30|LASER|MISSILE>` — Tấn công phi thuyền đối phương
 - `BATTLE_SURRENDER` — *(Đội trưởng)* Đầu hàng: trận kết thúc ngay, đội đối phương thắng (`409` nếu không trong trận, `403` nếu không phải Đội trưởng)
 
 #### Luật thách đấu & chiến đấu
-- Chỉ **Đội trưởng** được gửi / chấp nhận / từ chối thách đấu (`403` nếu không phải). Cả hai đội phải đang rảnh (`409` nếu đang trong trận) và còn ít nhất 1 phi thuyền có `HP > 0`; đội gửi phải còn ít nhất 1 phi công trực tuyến khi lời mời được chấp nhận.
+- Chỉ hỗ trợ **1v1, 2v2, 3v3**. `CHALLENGE_SEND` và `CHALLENGE_ACCEPT` trả `409` nếu số thành viên hai đội khác nhau. Khi chấp nhận, mọi thành viên của cả hai đội phải trực tuyến và còn HP; nếu không trả `409`, lời mời vẫn chờ xử lý. Trận đã bắt đầu vẫn áp dụng luật mất kết nối và bị hạ như trước.
+- Chỉ **Đội trưởng** được gửi / chấp nhận / từ chối thách đấu (`403` nếu không phải). Cả hai đội phải đang rảnh (`409` nếu đang trong trận) và còn ít nhất 1 phi thuyền có `HP > 0` khi gửi lời mời.
 - Mỗi đội chỉ giữ **1 lời mời thách đấu chờ duyệt** (hiển thị trong `TEAM_INFO`). Lời mời bị hủy tự động khi trận đấu bắt đầu hoặc khi đội gửi giải tán.
-- Vũ khí: `CANNON30` (cần pháo 30mm, tốn 1 viên `ammo30`, `Dam = 10`), `LASER` (cần pháo laze, tốn 1 lần bắn `laser_charges`, `Dam = 100`), `MISSILE` (tốn 1 quả tên lửa, `Dam = 800`). Thiếu vũ khí/đạn → `403`.
+- Vũ khí: `CANNON30` (cần pháo 30mm, tốn 1 viên `ammo30`, `Dam = 200`), `LASER` (cần pháo laze, tốn 1 lần bắn `laser_charges`, `Dam = 400`), `MISSILE` (tốn 1 quả tên lửa, `Dam = 950`). Thiếu vũ khí/đạn → `403`.
+- Teams alternate one attack per turn, starting with the challenger. The server rotates through each team's living online members. Each turn lasts 12000 ms; a successful attack, pass, timeout, or unavailable active pilot advances it. Invalid attacks do not consume a turn. Out-of-turn attacks return `409`. A team without living online pilots forfeits without a reward.
 - Sát thương: mỗi điểm `Armor` hấp thụ (và bị tiêu hao) 1 điểm `Dam`, phần dư trừ vào `HP` (không âm). Khi `Armor` về 0, số lớp giáp được reset để có thể mua lại giáp.
 - Phi thuyền `HP == 0` là **đã bị hạ**: không thể bắn (`403`) và không thể bị nhắm bắn (`409`). Chỉ được bắn phi thuyền thuộc đội đối phương trong cùng trận (`400` nếu cùng đội, `404` nếu không thuộc trận).
 - Trong trận: **không được** `SHIP_REPAIR` hay mua giáp (`409`); vẫn được mua đạn, pháo laze, bộ nguồn và tên lửa để tiếp tế. Không được rời đội / kick / mời / duyệt thành viên.
@@ -92,10 +96,11 @@ Giao thức chạy trên **TCP**, định dạng dòng văn bản kết thúc b�
 Các thông báo có thể đến trước phản hồi của lệnh đang chờ. Client đọc tiếp sau mỗi dòng `210`.
 | Sự kiện | Người nhận | Mẫu |
 |---|---|---|
+| Lượt mới | Cả 2 đội | `210 BATTLE_TURN <turn_number> <team_name> <active_username> 12000` |
 | Lời mời thách đấu | Toàn bộ đội bị thách đấu | `210 CHALLENGE \| Doi 'A' (Doi truong: x) thach dau doi 'B'! ...` |
 | Từ chối / hủy lời mời | Đội trưởng liên quan | `210 CHALLENGE \| Doi 'B' da tu choi loi moi thach dau cua doi 'A'.` |
 | Bắt đầu trận | Cả 2 đội (trừ người chấp nhận) | `210 BATTLE_START \| Tran #N: Doi 'A' vs Doi 'B' bat dau! ...` |
-| Mỗi phát bắn | Cả 2 đội (trừ người bắn – nhận `200 ATTACK`) | `210 BATTLE_HIT \| Tran #N: 'x' (Doi 'A') ban 'y' (Doi 'B') bang LASER: Dam 100, giap hap thu a, HP -h -> HP .../1000, Armor ...` |
+| Mỗi phát bắn | Cả 2 đội (trừ người bắn – nhận `200 ATTACK`) | `210 BATTLE_HIT \| Tran #N: 'x' (Doi 'A') ban 'y' (Doi 'B') bang LASER: Dam 400, giap hap thu a, HP -h -> HP .../1000, Armor ...` |
 | Phi công rời mạng | Cả 2 đội | `210 BATTLE \| Phi cong 'x' (Doi 'A') da roi mang trong tran #N.` |
 | Kết thúc trận (hạ toàn bộ) | Cả 2 đội | `210 BATTLE_END \| Tran #N ket thuc: Doi 'A' CHIEN THANG! Toan bo phi thuyen doi 'B' da bi ha. Moi thanh vien doi thang +1000 coin.` |
 | Kết thúc trận (bỏ cuộc) | Cả 2 đội | `210 BATTLE_END \| Tran #N ket thuc: Doi 'B' bo cuoc (tat ca phi cong roi mang). Doi 'A' CHIEN THANG!` |
