@@ -17,7 +17,11 @@ typedef struct {
 
 typedef struct {
     char username[NAME_LEN];
-    char password[NAME_LEN];
+    char password_hash[128];
+    char token[49];
+    long long recover_until;
+    long long blocked_until;
+    unsigned failures;
     int coins;
     Ship ship;
     int team_id;        /* -1 neu chua tham gia doi nao */
@@ -33,6 +37,9 @@ typedef struct {
     /* Danh sach nguoi choi duoc doi truong moi */
     char invites[MAX_PENDING_ITEMS][NAME_LEN];
     int invite_count;
+    long long invite_until[MAX_PENDING_ITEMS];
+    long long challenge_until;
+    int ready[MAX_TEAM_MEMBERS];
 
     /* Danh sach nguoi choi xin gia nhap doi (cho doi truong duyet) */
     char join_requests[MAX_PENDING_ITEMS][NAME_LEN];

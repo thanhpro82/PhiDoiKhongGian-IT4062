@@ -58,6 +58,7 @@ static int team_find_request(const Team *t, const char *username) {
 static void team_remove_invite_at(Team *t, int idx) {
     if (!t || idx < 0 || idx >= t->invite_count) return;
     for (int i = idx; i < t->invite_count - 1; ++i) {
+        t->invite_until[i] = t->invite_until[i + 1];
         strncpy(t->invites[i], t->invites[i + 1], NAME_LEN - 1);
         t->invites[i][NAME_LEN - 1] = '\0';
     }
@@ -317,6 +318,12 @@ void cmd_team_info(GameServer *gs, ClientSession *cli) {
 
     append_fmt(resp, sizeof(resp) - 1, &pos, " | Thach dau cho duyet: %s",
                t->pending_challenger[0] ? t->pending_challenger : "Khong co");
+    append_fmt(resp, sizeof(resp) - 1, &pos, " | Mode: %dv%d | Lobby: ", t->member_count, t->member_count);
+    for (int i = 0; i < t->member_count; i++) {
+        const char *state = !team_member_online(gs, t->members[i]) ? "Offline" :
+                            t->ready[i] ? "Online/Ready" : "Online/Not ready";
+        append_fmt(resp, sizeof(resp) - 1, &pos, "%s%s=%s", i ? ", " : "", t->members[i], state);
+    }
 
     resp[pos++] = '\n';
     resp[pos] = '\0';
@@ -385,7 +392,7 @@ void cmd_team_invite(GameServer *gs, ClientSession *cli, const char *target_user
 
     strncpy(t->invites[t->invite_count], target->username, NAME_LEN - 1);
     t->invites[t->invite_count][NAME_LEN - 1] = '\0';
-    t->invite_count++;
+    t->invite_until[t->invite_count++] = now_ms() + LOBBY_TTL_MS;
 
     char note[256];
     snprintf(note, sizeof(note),
@@ -451,6 +458,7 @@ void cmd_team_accept_invite(GameServer *gs, ClientSession *cli, const char *team
     strncpy(t->members[t->member_count], u->username, NAME_LEN - 1);
     t->members[t->member_count][NAME_LEN - 1] = '\0';
     t->member_count++;
+    memset(t->ready, 0, sizeof(t->ready));
     u->team_id = tid;
 
     team_cleanup_user_pending(gs, u->username);
@@ -601,6 +609,7 @@ void cmd_team_approve(GameServer *gs, ClientSession *cli, const char *target_use
     strncpy(t->members[t->member_count], target->username, NAME_LEN - 1);
     t->members[t->member_count][NAME_LEN - 1] = '\0';
     t->member_count++;
+    memset(t->ready, 0, sizeof(t->ready));
     target->team_id = tid;
 
     team_cleanup_user_pending(gs, target->username);
@@ -666,6 +675,7 @@ void cmd_team_kick(GameServer *gs, ClientSession *cli, const char *target_user) 
         t->members[i][NAME_LEN - 1] = '\0';
     }
     t->member_count--;
+    memset(t->ready, 0, sizeof(t->ready));
     t->members[t->member_count][0] = '\0';
 
     int target_idx = auth_find_user(gs, target_user);
@@ -720,6 +730,7 @@ void cmd_team_leave(GameServer *gs, ClientSession *cli) {
             t->members[i][NAME_LEN - 1] = '\0';
         }
         t->member_count--;
+        memset(t->ready, 0, sizeof(t->ready));
         t->members[t->member_count][0] = '\0';
     }
     u->team_id = -1;
@@ -774,6 +785,9 @@ void team_on_player_offline(GameServer *gs, int user_idx) {
     if (tid < 0 || tid >= MAX_TEAMS || !gs->teams[tid].active) return;
 
     Team *t = &gs->teams[tid];
+    int index = team_find_member(t, u->username);
+    if (index >= 0) t->ready[index] = 0;
+    if (!team_is_in_battle(t)) notify_team(gs, tid, "210 LOBBY | Pilot offline\n");
     if (!team_is_leader(t, u->username)) return;
 
     /* Chi chuyen quyen khi co thanh vien khac dang truc tuyen de tiep quan */
@@ -797,6 +811,7 @@ void team_on_player_online(GameServer *gs, int user_idx) {
     if (tid < 0 || tid >= MAX_TEAMS || !gs->teams[tid].active) return;
 
     Team *t = &gs->teams[tid];
+    if (!team_is_in_battle(t)) notify_team_except(gs, tid, u->username, NULL, "210 LOBBY | Pilot online\n");
     if (team_is_leader(t, u->username) || team_member_online(gs, t->leader)) return;
 
     char old_leader[NAME_LEN];
@@ -810,4 +825,50 @@ void team_on_player_online(GameServer *gs, int user_idx) {
              "210 Doi truong '%s' dang ngoai tuyen. '%s' tro thanh Doi truong moi cua doi '%s'.\n",
              old_leader, t->leader, t->name);
     notify_team(gs, tid, note);
+}
+
+void team_expire(GameServer *gs) {
+    long long now = now_ms();
+    for (int i = 0; i < MAX_TEAMS; i++) {
+        Team *t = &gs->teams[i];
+        if (!t->active) continue;
+        for (int j = t->invite_count - 1; j >= 0; j--) {
+            if (t->invite_until[j] <= now) team_remove_invite_at(t, j);
+        }
+        if (t->pending_challenger[0] && t->challenge_until <= now)
+            t->pending_challenger[0] = 0;
+    }
+}
+
+int team_all_ready(const Team *t) {
+    for (int i = 0; i < t->member_count; i++)
+        if (!t->ready[i]) return 0;
+    return t->member_count > 0;
+}
+
+void cmd_team_ready(GameServer *gs, ClientSession *cli, const char *value) {
+    User *u = require_logged_in(gs, cli);
+    if (!u) return;
+    if (u->team_id < 0) {
+        send_to_client(cli, "404 Join a squad first.\n");
+        return;
+    }
+    Team *t = &gs->teams[u->team_id];
+    int index = team_find_member(t, u->username);
+    if (index < 0 || team_is_in_battle(t)) {
+        send_to_client(cli, "409 Lobby unavailable.\n");
+        return;
+    }
+    if (strcmp(value, "1") && strcmp(value, "0")) {
+        send_to_client(cli, "400 TEAM_READY 0|1\n");
+        return;
+    }
+    int ready = value[0] == '1';
+    if (t->ready[index] != ready) {
+        t->ready[index] = ready;
+        char note[128];
+        snprintf(note, sizeof(note), "210 LOBBY | %s %s\n", u->username, ready ? "Ready" : "Not ready");
+        notify_team_except(gs, u->team_id, u->username, NULL, note);
+    }
+    send_to_client(cli, ready ? "200 Ready\n" : "200 Not ready\n");
 }

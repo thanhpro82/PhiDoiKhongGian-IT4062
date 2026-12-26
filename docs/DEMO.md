@@ -4,7 +4,7 @@ Kịch bản demo đầy đủ cho buổi bảo vệ: **2 đội × 2–3 phi c�
 (đăng ký → đăng nhập → lập đội → mở rương → mua trang bị → thách đấu → chiến đấu → sửa tàu),
 kèm kịch bản **mất kết nối giữa trận**.
 
-> Mẹo: chạy `make test` trước buổi demo để chắc chắn mọi thứ hoạt động (≈ 20 giây).
+> Mẹo: chạy `make test` trước buổi demo để chắc chắn mọi thứ hoạt động.
 > Kết quả được lưu ở `docs/test-logs/`.
 
 ---
@@ -91,6 +91,7 @@ Muốn demo đăng ký, dùng menu **1** với một tên mới (ví dụ `demo1
 |---|---|---|---|
 | 5.1 | T2 | `17` → `Bravo` | `403 Chi Doi truong moi co quyen gui loi moi thach dau!` |
 | 5.2 | T1 | `17` → `Bravo` | T4, T5, T6 nhận `210 CHALLENGE \| Doi 'Alpha' ... thach dau doi 'Bravo'!` |
+| 5.2a | Cả 6 người | Chọn `25` để sẵn sàng, `26` để hủy. Kiểm tra bằng `7` | Nếu còn người chưa sẵn sàng, chấp nhận trả `409`. Mời lại nếu quá 60 giây |
 | 5.3 | T4 | `18` → `Alpha` (hoặc `19` để từ chối) | `200 Da chap nhan thach dau! Tran #0` – mọi người nhận `210 BATTLE_START` |
 | 5.4 | T5 | `20` | Bảng HP/Armor của 6 phi thuyền + vũ khí của mình |
 | 5.5 | T1 | `21` → `pilot4` → `MISSILE` | 950 Dam: giáp hấp thụ trước (nếu pilot4 có 500 Armor → giáp về 0, HP −450), phần dư trừ HP – cả 2 đội nhận `210 BATTLE_HIT` |
@@ -122,7 +123,7 @@ Server không bị ảnh hưởng (xem log `[-] Ngat ket noi` và `[BATTLE] Tran
 ## 7. Kiểm thử tự động
 
 ```bash
-make test            # build + chạy 5 bộ test, lưu log vào docs/test-logs/
+make test            # build + chạy 7 bộ test, lưu log vào docs/test-logs/
 ```
 
 | Bộ test | Nội dung |
@@ -134,3 +135,10 @@ make test            # build + chạy 5 bộ test, lưu log vào docs/test-logs/
 | `tests/test_e2e.py` | Kịch bản #4 đầy đủ 3 vs 3, mất kết nối giữa trận, dữ liệu phân mảnh, 60 kết nối đồng thời |
 
 Mọi bộ test đều chạy server trên **bản sao tạm** của thư mục `data/` và cổng ngẫu nhiên, nên không làm thay đổi `data/accounts.txt` của repo.
+
+### Thử khôi phục trên hai máy LAN/VPN
+
+1. Máy A chạy `node play.mjs --lan`. Hai máy mở URL LAN được in ra và dùng hai tài khoản riêng.
+2. Mỗi máy lập một đội. Chọn **Ready up**, thách đấu và chấp nhận. Ghi lại HP, giáp, đạn và lượt sau một phát bắn.
+3. Tắt mạng máy B vài giây rồi bật lại, giữ nguyên tab. Máy A tiếp tục chơi. Xác nhận B tự trở lại đội và thấy trạng thái mới nhất trên cả hai máy. Kiểm tra không trừ đạn hai lần.
+4. Ngắt B lần nữa, đợi hơn 30 giây từ lúc A nhận thông báo mất kết nối. Nếu tàu B chưa bị hạ, xác nhận A thắng do bỏ cuộc và không được cộng coin.

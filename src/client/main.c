@@ -39,7 +39,7 @@ static void socket_perror(const char *what) {
 
 enum {
     MENU_CHOICE_NOTIFY = 23,
-    MENU_MAX_CHOICE = 24,
+    MENU_MAX_CHOICE = 26,
     MAX_INVALID_CHOICES = 3
 };
 
@@ -292,6 +292,7 @@ static void print_menu(void) {
     printf(" [CHIEN DAU]  17. Thach dau doi 18. Nhan thach dau 19. Tu choi thach dau\n");
     printf("              20. Xem tran dau  21. Tan cong (ATTACK) 22. Dau hang\n");
     printf("              24. Bo qua luot (BATTLE_PASS)\n");
+    printf("              25. San sang     26. Chua san sang\n");
     printf(" [KHAC]       23. Kiem tra thong bao    0. Thoat\n");
     printf("==========================================================\n");
 }
@@ -397,6 +398,8 @@ static int build_command(int choice, char *cmd, size_t size) {
             }
             snprintf(cmd, size, "BATTLE_SURRENDER");
             return 1;
+        case 25: snprintf(cmd, size, "TEAM_READY 1"); return 1;
+        case 26: snprintf(cmd, size, "TEAM_READY 0"); return 1;
         case 24: snprintf(cmd, size, "BATTLE_PASS"); return 1;
         default:
             return 0;

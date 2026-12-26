@@ -7,7 +7,13 @@
     #endif
     #include <winsock2.h>
     #include <ws2tcpip.h>
-    #include <mstcpip.h>
+    #if defined(__MINGW32__) && !defined(__MINGW64_VERSION_MAJOR)
+        struct tcp_keepalive { unsigned long onoff, keepalivetime, keepaliveinterval; };
+        #define SIO_KEEPALIVE_VALS _WSAIOW(IOC_VENDOR,4)
+        WINBASEAPI ULONGLONG WINAPI GetTickCount64(void);
+    #else
+        #include <mstcpip.h>
+    #endif
     #include <windows.h>
     typedef int socklen_t;
     typedef SOCKET socket_t;

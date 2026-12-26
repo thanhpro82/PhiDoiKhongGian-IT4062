@@ -104,6 +104,9 @@ def run():
                         a.send("CHALLENGE_SEND Comets", 200)
                         assert b.read_event()["message"].startswith("CHALLENGE |")
                         assert "Comets Orion 1 0 0 0 1" in a.send("TEAM_LIST UI", 200)
+                        b.send("CHALLENGE_ACCEPT Stars", 409)
+                        a.send("TEAM_READY 1", 200)
+                        b.send("TEAM_READY 1", 200)
                         b.send("CHALLENGE_ACCEPT Stars", 200)
                         assert a.read_event()["message"].startswith("BATTLE_START |")
                         assert a.send("BATTLE_STATUS UI", 200).startswith(
@@ -126,6 +129,24 @@ def run():
                         assert "'Stars' CHIEN THANG!" in a.event_matching("BATTLE_END")
                         assert "'Stars' CHIEN THANG!" in b.event_matching("BATTLE_END")
                         a.send("BATTLE_STATUS UI", 404)
+                        # Simulate a browser that lost its LAN link while its
+                        # previous gateway event stream is still connected.
+                        ticket = a.send("SESSION", 200).split()[2]
+                        replacement = BrowserSession(port)
+                        try:
+                            headers = {"X-Session": replacement.id, "X-Previous-Session": a.id}
+                            for _ in range(3):
+                                status, line = request(port, "/command", "RESUME " + ticket, headers)
+                                assert status == 200
+                                if line.startswith("200 SESSION "):
+                                    break
+                                assert line.startswith("401 ")
+                            assert "User: Nova" in replacement.send("STATUS", 200)
+                        except BaseException:
+                            replacement.close()
+                            raise
+                        a.close()
+                        a = replacement
                         a.send("LOGOUT", 200)
                         a.send("STATUS", 401)
                         b.send("QUIT", 221)

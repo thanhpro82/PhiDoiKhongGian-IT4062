@@ -9,7 +9,7 @@
 
 ## Chơi bằng giao diện đồ họa
 
-Cần Node.js 20 trở lên và GCC (trên Windows có thể dùng MSYS2 UCRT64). Tại thư mục gốc của dự án, chạy
+Cần Node.js 20 trở lên và GCC (trên Windows có thể dùng MSYS2 UCRT64). Linux cần OpenSSL và thư viện phát triển (Ubuntu/Debian dùng `libssl-dev`). Windows dùng CNG có sẵn. Tại thư mục gốc của dự án, chạy
 
 ```bash
 node play.mjs
@@ -17,12 +17,12 @@ node play.mjs
 
 Mở [Space Squadron](http://127.0.0.1:8080) trong trình duyệt. Lệnh trên tự biên dịch server khi cần, chạy TCP server trên cổng 5500 và mở cổng 8080 cho giao diện trên máy này. Không cần cài gói npm. Giữ terminal mở khi chơi, nhấn Ctrl+C để dừng.
 
-1. Chọn **Register** để tạo tài khoản hoặc **Sign in** để đăng nhập. Dùng mật khẩu riêng cho trò chơi vì server hiện lưu mật khẩu dạng văn bản trong `data/accounts.txt`. Tên đăng nhập gồm chữ, số, dấu gạch dưới, gạch nối hoặc dấu chấm. Mật khẩu dùng ký tự ASCII in được, không có khoảng trắng. Mỗi trường có tối đa 31 ký tự.
+1. Chọn **Register** để tạo tài khoản hoặc **Sign in** để đăng nhập. Server tự chuyển mật khẩu cũ sang PBKDF2-HMAC-SHA256 với salt ngẫu nhiên, giữ nguyên coin và chỉ số tàu. Dùng mật khẩu riêng cho trò chơi vì đường truyền chưa mã hóa. Tên đăng nhập gồm chữ, số, dấu gạch dưới, gạch nối hoặc dấu chấm. Mật khẩu dùng ký tự ASCII in được, không có khoảng trắng. Mỗi trường có tối đa 31 ký tự.
 2. Trong **Chests**, trả lời câu hỏi để kiếm coin. **Shop** bán trang bị và sửa tàu. **Hangar** hiển thị chỉ số hiện tại.
 3. Để thử nhiều người trên một máy, mở thêm tab và đăng nhập bằng tài khoản khác. Trong **Squads**, mỗi người có thể tạo đội riêng hoặc tham gia đội qua lời mời, yêu cầu và phê duyệt. Mỗi đội có tối đa ba người.
-4. Trong **Battle**, đội trưởng thách đấu đội khác. Đội trưởng bên kia nhận hoặc từ chối. Khi trận đấu bắt đầu, chọn tàu đối phương và nhấn nút tấn công. Có thể quay lại cửa hàng để mua thêm đạn. Chỉ có thể sửa tàu và mua giáp sau khi trận đấu kết thúc.
+4. Trong **Battle**, đội trưởng thách đấu đội khác. Mỗi phi công chọn **Ready up** ở **Squads** hoặc **Battle**. Đội trưởng bên kia có 60 giây để nhận hoặc từ chối. Khi trận đấu bắt đầu, chọn tàu đối phương và nhấn nút tấn công. Có thể quay lại cửa hàng để mua thêm đạn. Chỉ có thể sửa tàu và mua giáp sau khi trận đấu kết thúc.
 
-Nút chuông mở thông báo. Nút thoát cho phép đăng xuất hoặc ngắt kết nối. Mỗi tab có một phiên TCP riêng. Đăng nhập lại sau khi tải lại trang. Coin và chỉ số tàu được lưu trên đĩa. Đội và trận đấu chỉ tồn tại trong thời gian server chạy.
+Nút chuông mở thông báo. Nút thoát cho phép đăng xuất hoặc ngắt kết nối. Mỗi tab có một phiên TCP riêng. Khi mất kết nối, giữ nguyên tab để tự vào lại trong 30 giây. Tải lại trang sẽ cần đăng nhập lại. Coin và chỉ số tàu được lưu trên đĩa. Đội và trận đấu chỉ tồn tại trong thời gian server chạy.
 
 Nếu đã chạy bản TCP server hiện tại trên máy này hoặc một máy khác, dùng `node play.mjs 127.0.0.1 5500 8080` và thay địa chỉ IP, cổng TCP, cổng web theo nhu cầu. Mỗi máy người chơi mở giao diện trên địa chỉ cục bộ của mình. Nếu thử đủ 6 người trên cùng một máy, chia tab giữa hai trình duyệt để tránh giới hạn kết nối HTTP của trình duyệt. Giao thức TCP của dự án dùng văn bản thuần, chỉ nên chạy trên mạng thực hành tin cậy.
 
@@ -102,15 +102,15 @@ PhiDoiKhongGian-IT4062/
   - Sửa chữa tàu: `1 coin / 1 HP`
 - **Chiến đấu:**
   - Đội trưởng gửi lời thách đấu, đội trưởng đối phương chấp nhận hoặc từ chối. Cả 2 đội bị khóa thành viên trong suốt trận.
-  - Chỉ hỗ trợ **1v1, 2v2, 3v3**. Hai đội phải có cùng số thành viên khi thách đấu và khi chấp nhận. Tất cả phi công phải trực tuyến và có HP lớn hơn 0 khi bắt đầu trận. Nếu thay đổi đội hình trước khi chấp nhận, phải cân bằng lại số thành viên hoặc từ chối lời mời.
+  - Chỉ hỗ trợ **1v1, 2v2, 3v3**. Hai đội phải có cùng số thành viên khi thách đấu và khi chấp nhận. Tất cả phi công phải trực tuyến, đã sẵn sàng và có HP lớn hơn 0 khi bắt đầu trận. Nếu thay đổi đội hình trước khi chấp nhận, phải cân bằng lại số thành viên hoặc từ chối lời mời.
   - Mỗi lệnh `ATTACK` bắn 1 phát: `CANNON30` tốn 1 viên đạn, `LASER` tốn 1 lần bắn nguồn laze, `MISSILE` tốn 1 quả tên lửa.
-  - Turn-based PvP: the challenging team acts first. Teams alternate, rotating through living online pilots. The active pilot has 12 seconds to fire once or use `BATTLE_PASS`; timeout automatically advances the turn. Out-of-turn attacks and passes are rejected. If a team has no living online pilot, it forfeits without a reward.
+  - Turn-based PvP: the challenging team acts first. Teams alternate, rotating through living online pilots. The active pilot has 12 seconds to fire once or use `BATTLE_PASS`; timeout automatically advances the turn. Out-of-turn attacks and passes are rejected. Disconnected ships remain valid targets.
   - 1 điểm `Armor` hấp thụ (và bị tiêu hao) 1 điểm `Dam`; sát thương dư trừ vào `HP` (không âm).
   - Phi thuyền `HP == 0` bị hạ: không thể bắn và không bị nhắm bắn. Đội nào bị hạ toàn bộ phi thuyền trước sẽ **thua cuộc**.
   - **Thưởng chiến thắng:** hạ toàn bộ đối phương → **mỗi thành viên** đội thắng nhận **+1000 coin**. Thắng do đối phương bỏ cuộc / đầu hàng không có thưởng.
   - Đội trưởng có thể **đầu hàng** (`BATTLE_SURRENDER`) để kết thúc trận sớm.
   - Trong trận không được sửa tàu hoặc lắp giáp (vẫn được mua đạn / vũ khí để tiếp tế).
-  - Toàn bộ phi công một đội mất kết nối / đăng xuất giữa trận → đội đó bị xử **bỏ cuộc**.
+  - Khi đội không còn tàu sống trực tuyến, server xử bỏ cuộc nếu không còn phiên nào được khôi phục. Phiên web có 30 giây sau khi server phát hiện mất kết nối. Đăng xuất chủ động hủy quyền khôi phục.
   - Kết quả mỗi phát bắn được thông báo realtime (`210`) cho cả 2 đội và lưu vào `data/accounts.txt`.
 
 Chi tiết lệnh, mã phản hồi và mẫu thông báo: xem [docs/PROTOCOL.md](docs/PROTOCOL.md).
@@ -136,6 +136,13 @@ client.exe 127.0.0.1 5500
 mingw32-make test
 ```
 
+Nếu MinGW cũ báo `readdir: Invalid argument` khi đường dẫn có dấu tiếng Việt, dùng đường dẫn ngắn trong PowerShell.
+
+```powershell
+$short = (New-Object -ComObject Scripting.FileSystemObject).GetFolder($PWD.Path).ShortPath
+make -C $short
+```
+
 Tài khoản mẫu: `pilot1` … `pilot6`, mật khẩu `123456` (500 coin mỗi tài khoản).
 
 > Lưu ý: tài khoản & phi thuyền được lưu bền vững trong `data/accounts.txt`; đội chơi và trận đấu chỉ tồn tại trong bộ nhớ khi server đang chạy.
@@ -146,7 +153,7 @@ Tài khoản mẫu: `pilot1` … `pilot6`, mật khẩu `123456` (500 coin mỗi
 
 - **Báo cáo chi tiết đồ án:** [docs/BAO_CAO.md](docs/BAO_CAO.md) – kiến trúc, giao thức, luật chơi chốt, cài đặt, kiểm thử.
 - **Kịch bản demo từng bước:** [docs/DEMO.md](docs/DEMO.md) – 2 đội × 3 phi công, toàn bộ chức năng và tình huống mất kết nối giữa trận.
-- **Kiểm thử tự động:** `make test` chạy 5 bộ test qua TCP thật (mỗi bộ khởi động server trên bản sao tạm của `data/` và cổng ngẫu nhiên, không làm thay đổi dữ liệu repo):
+- **Kiểm thử tự động:** `make test` chạy 7 bộ test qua TCP thật (mỗi bộ khởi động server trên bản sao tạm của `data/` và cổng ngẫu nhiên, không làm thay đổi dữ liệu repo):
 
 | Bộ test | Phạm vi |
 |---|---|
@@ -154,6 +161,9 @@ Tài khoản mẫu: `pilot1` … `pilot6`, mật khẩu `123456` (500 coin mỗi
 | `test_economy.py` | 3 loại rương, 6 vật phẩm, giới hạn slot, thiếu coin, sửa tàu, lỗi ghi file |
 | `test_battle.py` | Thách đấu, công thức Armor/HP, 3 loại vũ khí, thắng/thua, thưởng chiến thắng, đầu hàng, bỏ cuộc khi mất kết nối |
 | `test_client.py` | Điều khiển client CLI thật qua stdin/stdout |
+| `test_sessions.py` | Chuyển dữ liệu, giới hạn đăng nhập, phòng chờ và nối lại trận |
+| `test_ui.py` | Cổng web, chế độ LAN và thời gian mỗi lượt |
 | `test_e2e.py` | Kịch bản tích hợp 3 vs 3 đầy đủ, mất kết nối giữa trận, dữ liệu phân mảnh, 60 kết nối đồng thời |
 
-- **Log kết quả:** [docs/test-logs/](docs/test-logs/) (Linux – gcc 13, Windows – MinGW gcc 15). Toàn bộ test cũng được chạy với server biên dịch bằng `-fsanitize=address,undefined` trên Linux, không phát hiện lỗi bộ nhớ (server không cấp phát động).
+- Kiểm tra riêng thời hạn bằng `python tests/test_expiry.py` (khoảng 1 phút). Chạy `python tests/browser_recovery.py` với Python Playwright và Chromium để thử tắt rồi mở cổng web giữa trận.
+- **Log kết quả cũ:** [docs/test-logs/](docs/test-logs/) (Linux – gcc 13, Windows – MinGW gcc 15). Toàn bộ test cũng được chạy với server biên dịch bằng `-fsanitize=address,undefined` trên Linux, không phát hiện lỗi bộ nhớ (server không cấp phát động).

@@ -20,6 +20,7 @@ TESTS = ROOT / "tests"
 LOG_DIR = ROOT / "docs" / "test-logs"
 
 SUITES = [
+    ("test_sessions.py", "Accounts, sessions and lobby (#15-17)"),
     ("test_team.py", "Team module (issues #5, #6)"),
     ("test_economy.py", "Chest & shop (issues #7, #8)"),
     ("test_battle.py", "Challenge & battle (issues #9, #10)"),
