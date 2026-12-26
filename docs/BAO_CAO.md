@@ -243,8 +243,8 @@ Trong trạng thái **Trong trận**, đội bị khóa: không được rời �
 | Phi thuyền khởi đầu | HP 1000/1000, Armor 0, 1 pháo 30mm + 50 viên |
 | Giới hạn | ≤ 4 khẩu pháo (30mm + laze), ≤ 4 tên lửa, ≤ 2 lớp giáp |
 | Sát thương | `CANNON30` = 10, `LASER` = 100, `MISSILE` = 800 |
-| Cửa hàng | Đạn 30mm 100c/50 viên · Pháo laze 1000c · Nguồn laze 100c/10 lần bắn · Tên lửa 2000c · Giáp cơ bản 1000c (+500) · Giáp tăng cường 2000c (+1500) · Sửa tàu 1c/HP |
-| Rương | Đồng +100c · Bạc +500c · Vàng +2000c |
+| Cửa hàng | Đạn 30mm 100c/50 viên · Pháo laze 900c · Nguồn laze 100c/10 lần bắn · Tên lửa 1500c · Giáp cơ bản 1000c (+500) · Giáp tăng cường 2000c (+1500) · Sửa tàu 1c/HP |
+| Rương | Đồng +150c · Bạc +500c · Vàng +2000c |
 
 ### 5.2. Các luật nhóm chốt
 

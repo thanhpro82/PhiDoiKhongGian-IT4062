@@ -88,15 +88,15 @@ PhiDoiKhongGian-IT4062/
   - `1` khẩu pháo tự động 30mm với `50` viên đạn (`Dam = 200` / viên)
   - Giới hạn trang bị: tối đa **4 khẩu pháo** (tổng pháo 30mm + pháo laze), **4 tên lửa**, **2 lớp giáp**.
 - **Rương kho báu (Quiz):** trả lời đúng câu hỏi (không phân biệt hoa thường) để nhận thưởng
-  - Rương Đồng (`BRONZE`): `+100 coin`
+  - Rương Đồng (`BRONZE`): `+150 coin`
   - Rương Bạc (`SILVER`): `+500 coin`
   - Rương Vàng (`GOLD`): `+2000 coin`
   - Mỗi lúc chỉ có 1 câu hỏi đang mở: phải trả lời trước khi mở rương khác (chống đổi câu hỏi). Trả lời sai thì mất rương.
 - **Cửa hàng & Sửa chữa:**
   - Đạn pháo tự động 30mm: `100 coin / thùng 50 viên`
-  - Pháo laze (`Dam = 400`): `1000 coin / khẩu`
+  - Pháo laze (`Dam = 400`): `900 coin / khẩu`
   - Bộ nguồn pháo laze (`10` lần bắn, cần có pháo laze): `100 coin / bộ`
-  - Tên lửa (`Dam = 950`): `2000 coin / quả`
+  - Tên lửa (`Dam = 950`): `1500 coin / quả`
   - Giáp cơ bản (`Armor = 500`): `1000 coin`
   - Giáp tăng cường (`Armor = 1500`): `2000 coin`
   - Sửa chữa tàu: `1 coin / 1 HP`
@@ -157,3 +157,10 @@ Tài khoản mẫu: `pilot1` … `pilot6`, mật khẩu `123456` (500 coin mỗi
 | `test_e2e.py` | Kịch bản tích hợp 3 vs 3 đầy đủ, mất kết nối giữa trận, dữ liệu phân mảnh, 60 kết nối đồng thời |
 
 - **Log kết quả:** [docs/test-logs/](docs/test-logs/) (Linux – gcc 13, Windows – MinGW gcc 15). Toàn bộ test cũng được chạy với server biên dịch bằng `-fsanitize=address,undefined` trên Linux, không phát hiện lỗi bộ nhớ (server không cấp phát động).
+
+
+### UI / economy improvements (#12-#14)
+- Battle UI shows the active pilot, countdown, hit damage, disabled ships, pass/timeout notices, and an end-of-match summary based on events observed during the session.
+- 42 networking questions (14 per tier); each account sees every question in a tier before cycling, without consecutive repeats. Rotation history lasts until the server restarts; saved coins and ship equipment persist on disk.
+- Shop displays stats and price confirmation. Bronze rewards 150 coins, laser costs 900, missile costs 1500; repair remains 1 coin/HP.
+- Keyboard: 1-5 navigate, Q/W/E fire, P passes, Tab moves focus, Escape closes dialogs. Reduced-motion preference is respected.

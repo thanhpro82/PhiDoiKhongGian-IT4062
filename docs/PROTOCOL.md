@@ -51,16 +51,16 @@ Giao thức chạy trên **TCP**, định dạng dòng văn bản kết thúc b�
 ### 2.3. Rương kho báu & Câu hỏi (Chest / Quiz)
 - `CHEST_OPEN <BRONZE|SILVER|GOLD>` — Mở rương tương ứng, Server trả về câu hỏi:
   `200 QUESTION|<tier>|<reward>|<question_text>`
-- `CHEST_ANSWER <answer>` — Trả lời câu hỏi đang mở để nhận coin (`100` / `500` / `2000`)
+- `CHEST_ANSWER <answer>` — Trả lời câu hỏi đang mở để nhận coin (`150` / `500` / `2000`)
 
 > Mỗi phiên chỉ có **1 câu hỏi đang mở**: phải `CHEST_ANSWER` trước khi mở rương khác (`409` nếu mở tiếp — chống "đổi câu hỏi" để chọn câu dễ). Trả lời sai thì mất rương (không bị trừ coin); đăng xuất cũng hủy câu hỏi đang mở. Đáp án không phân biệt hoa/thường và bỏ khoảng trắng hai đầu. Được phép mở rương cả trong trận đấu để kiếm coin tiếp tế.
 
 ### 2.4. Cửa hàng & Sửa chữa (Shop)
 - `SHOP_BUY <item>` — Mua trang bị cho phi thuyền:
   - `AMMO30` — 100 coin / thùng 50 viên đạn 30mm
-  - `LASER` — 1000 coin / 1 khẩu pháo laze (tính vào giới hạn 4 pháo)
+  - `LASER` — 900 coin / 1 khẩu pháo laze (tính vào giới hạn 4 pháo)
   - `POWER` — 100 coin / 1 bộ nguồn laze (10 lần bắn)
-  - `MISSILE` — 2000 coin / 1 quả tên lửa (tối đa 4 tên lửa)
+  - `MISSILE` — 1500 coin / 1 quả tên lửa (tối đa 4 tên lửa)
   - `ARMOR_BASIC` — 1000 coin / giáp cơ bản (+500 Armor, tối đa 2 lớp giáp)
   - `ARMOR_REINFORCED` — 2000 coin / giáp tăng cường (+1500 Armor, tối đa 2 lớp giáp)
 - `SHIP_REPAIR <hp_amount>` — Sửa chữa tàu (1 coin / 1 HP, không vượt quá 1000 HP)
@@ -97,6 +97,9 @@ Các thông báo có thể đến trước phản hồi của lệnh đang chờ
 | Sự kiện | Người nhận | Mẫu |
 |---|---|---|
 | Lượt mới | Cả 2 đội | `210 BATTLE_TURN <turn_number> <team_name> <active_username> 12000` |
+| Pass turn | Both teams | `210 BATTLE_PASS <turn_number> <username>` |
+| Timeout | Both teams | `210 BATTLE_TIMEOUT <turn_number> <username>` |
+| Pilot unavailable | Both teams | `210 BATTLE_SKIP <turn_number> <username>` |
 | Lời mời thách đấu | Toàn bộ đội bị thách đấu | `210 CHALLENGE \| Doi 'A' (Doi truong: x) thach dau doi 'B'! ...` |
 | Từ chối / hủy lời mời | Đội trưởng liên quan | `210 CHALLENGE \| Doi 'B' da tu choi loi moi thach dau cua doi 'A'.` |
 | Bắt đầu trận | Cả 2 đội (trừ người chấp nhận) | `210 BATTLE_START \| Tran #N: Doi 'A' vs Doi 'B' bat dau! ...` |

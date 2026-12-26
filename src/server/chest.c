@@ -110,7 +110,20 @@ void cmd_chest_open(GameServer *gs, ClientSession *cli, const char *tier_str) {
         return;
     }
 
-    cli->active_question_idx = candidates[rand() % count];
+    User *user = &gs->users[cli->user_idx];
+    int available[MAX_QUESTIONS], n = 0;
+    for (int i = 0; i < count; ++i)
+        if (!user->quiz_seen[candidates[i]]) available[n++] = candidates[i];
+    if (n == 0) {
+        for (int i = 0; i < count; ++i) {
+            user->quiz_seen[candidates[i]] = 0;
+            if (count == 1 || candidates[i] + 1 != user->quiz_last[tier])
+                available[n++] = candidates[i];
+        }
+    }
+    cli->active_question_idx = available[rand() % n];
+    user->quiz_seen[cli->active_question_idx] = 1;
+    user->quiz_last[tier] = cli->active_question_idx + 1;
     const QuizQuestion *entry = &gs->questions[cli->active_question_idx];
     char response[384];
     snprintf(response, sizeof(response), "200 QUESTION|%s|%d|%s\n",

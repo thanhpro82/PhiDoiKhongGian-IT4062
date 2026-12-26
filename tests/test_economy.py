@@ -14,7 +14,7 @@ from test_team import SERVER_BIN, TestClient
 
 
 ROOT = Path(__file__).resolve().parents[1]
-REWARDS = {"BRONZE": 100, "SILVER": 500, "GOLD": 2000}
+REWARDS = {"BRONZE": 150, "SILVER": 500, "GOLD": 2000}
 
 
 @contextmanager
@@ -94,6 +94,22 @@ def run(binary):
                 coins += reward
                 expect(client, "STATUS", 200, f"Coins: {coins} |")
 
+            # Every question in a tier is visited once before a new cycle;
+            # signing out must not clear the account's history.
+            seen = []
+            total = sum(t == "GOLD" for t, q in answers)
+            for i in range(total * 2):
+                line = expect(client, "CHEST_OPEN GOLD", 200)
+                question = line.split("|", 3)[3]
+                if seen:
+                    assert question != seen[-1], "Consecutive duplicate"
+                seen.append(question)
+                expect(client, "CHEST_ANSWER wrong answer", 200)
+                if i == 2:
+                    expect(client, "LOGOUT", 200)
+                    expect(client, "LOGIN buyer pass", 200)
+            assert len(set(seen[total-2:2*total-2])) == total, seen
+
             # Block the temporary save file to check rollback and a safe retry.
             blocked_save = data / "accounts.txt.tmp"
             blocked_save.mkdir()
@@ -103,16 +119,16 @@ def run(binary):
             expect(client, "SHOP_BUY AMMO30", 500)
             expect(client, "SHIP_REPAIR 10", 500)
             assert accounts.read_bytes() == before
-            expect(client, "STATUS", 200, "Coins: 22600 | HP: 900/1000")
+            expect(client, "STATUS", 200, "Coins: 22650 | HP: 900/1000")
             expect(client, "STATUS", 200, "Phao30mm: 1 (50 vien)")
             blocked_save.rmdir()
-            expect(client, f"CHEST_ANSWER {answer}", 200, "+100 coin")
+            expect(client, f"CHEST_ANSWER {answer}", 200, "+150 coin")
 
             expect(client, "SHOP_BUY POWER", 409)
             expect(client, "SHOP_BUY UNKNOWN", 400)
             for item, quantity, cost in (
-                ("AMMO30", 1, 100), ("LASER", 3, 1000), ("POWER", 1, 100),
-                ("MISSILE", 4, 2000), ("ARMOR_BASIC", 1, 1000),
+                ("AMMO30", 1, 100), ("LASER", 3, 900), ("POWER", 1, 100),
+                ("MISSILE", 4, 1500), ("ARMOR_BASIC", 1, 1000),
                 ("ARMOR_REINFORCED", 1, 2000),
             ):
                 for _ in range(quantity):
@@ -131,7 +147,7 @@ def run(binary):
             expect(client, "STATUS", 200, "Coins: 99 | HP: 800/1000")
 
         with connect(binary, workdir) as client:
-            expect(client, "LOGIN buyer pass", 200, "Coins: 8400")
+            expect(client, "LOGIN buyer pass", 200, "Coins: 10800")
             expect(client, "STATUS", 200, "HP: 1000/1000 | Armor: 2000 (2/2 lop)")
             expect(client, "STATUS", 200, "Phao30mm: 1 (100 vien) | PhaoLaze: 3 (10 lan ban) | TenLua: 4/4")
             expect(client, "CHEST_ANSWER A", 409)

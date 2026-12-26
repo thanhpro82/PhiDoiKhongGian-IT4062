@@ -23,3 +23,22 @@ GOLD|Trong TCP, triet tieu ket noi co trat tu tu phia gui duoc bao bang co nao? 
 GOLD|Trong TCP, thuat toan nao tang cua so tac nghen theo cap so nhan luc khoi dau? (Tra loi tieng Anh, co dau cach)|slow start
 GOLD|Trong C, ham nao doi chuoi IP thanh dia chi mang va ho tro ca IPv4 va IPv6? (Tra loi ten ham)|inet_pton
 GOLD|Voi poll(), co su kien nao cho biet co the ghi vao descriptor? (A. POLLIN / B. POLLERR / C. POLLOUT / D. POLLNVAL)|C
+
+BRONZE|Giao thuc nao truyen datagram khong can thiet lap ket noi? (A. TCP / B. UDP / C. SSH / D. TLS)|B
+BRONZE|Cong mac dinh cua SSH la bao nhieu? (Tra loi so)|22
+BRONZE|Dia chi MAC Ethernet thuong dai bao nhieu bit? (Tra loi so)|48
+BRONZE|Tang vat ly trong OSI co so thu tu bao nhieu? (Tra loi so)|1
+BRONZE|Ham nao yeu cau ket noi TCP tu client trong C? (Tra loi ten ham)|connect
+BRONZE|Giao thuc nao cap phat dia chi IP tu dong? (A. DHCP / B. FTP / C. SMTP / D. ICMP)|A
+SILVER|Mot subnet IPv4 /24 co bao nhieu dia chi tong cong? (Tra loi so)|256
+SILVER|Ham nao doi so 32-bit tu network byte order sang host byte order? (Tra loi ten ham)|ntohl
+SILVER|Co TCP nao dung de bat dau ket noi? (A. FIN / B. RST / C. SYN / D. PSH)|C
+SILVER|Giao thuc nao phan giai dia chi IPv4 thanh dia chi MAC tren LAN? (Tra loi ten viet tat)|ARP
+SILVER|Ham nao danh dau socket TCP la socket lang nghe? (Tra loi ten ham)|listen
+SILVER|Trong HTTP, ma trang thai nao la Not Found? (Tra loi so)|404
+GOLD|Voi select(), macro nao kiem tra descriptor co trong tap hay khong? (Tra loi ten macro)|FD_ISSET
+GOLD|Voi poll(), flag nao cho biet descriptor da bi dong o dau ben kia? (Tra loi ten hang so)|POLLHUP
+GOLD|TCP thuoc loai dich vu luong byte hay ban tin? (A. Byte stream / B. Message stream / C. Datagram / D. Broadcast)|A
+GOLD|Ham POSIX nao dong mot nua ket noi socket? (Tra loi ten ham)|shutdown
+GOLD|TCP su dung truong nao de sap xep byte dung thu tu? (A. TTL / B. Sequence number / C. Checksum UDP / D. MAC)|B
+GOLD|Ham nao tra ve danh sach dia chi phu hop tu hostname va service? (Tra loi ten ham)|getaddrinfo

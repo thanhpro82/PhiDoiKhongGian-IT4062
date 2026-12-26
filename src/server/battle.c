@@ -210,11 +210,21 @@ static void start_turn(GameServer *gs, int mid, int side) {
     match_finish(gs, mid, note);
 }
 
+static void report_skipped_turn(GameServer *gs, Match *m, const char *kind) {
+    char note[160];
+    snprintf(note, sizeof(note), "210 %s %u %s\n", kind, m->turn_number,
+             gs->users[m->turn_user].username);
+    notify_team(gs, m->team_a_id, note);
+    notify_team(gs, m->team_b_id, note);
+}
+
 void battle_tick(GameServer *gs) {
     for (int i = 0; i < MAX_MATCHES; ++i) {
         Match *m = &gs->matches[i];
-        if (m->active && (now_ms() >= m->turn_deadline || !eligible(gs, m->turn_user)))
+        if (m->active && (now_ms() >= m->turn_deadline || !eligible(gs, m->turn_user))) {
+            report_skipped_turn(gs, m, now_ms() >= m->turn_deadline ? "BATTLE_TIMEOUT" : "BATTLE_SKIP");
             start_turn(gs, i, 1 - m->turn_side);
+        }
     }
 }
 
@@ -232,6 +242,7 @@ void cmd_battle_pass(GameServer *gs, ClientSession *cli) {
         return;
     }
     send_to_client(cli, "200 Turn passed.\n");
+    report_skipped_turn(gs, m, "BATTLE_PASS");
     start_turn(gs, mid, 1 - m->turn_side);
 }
 

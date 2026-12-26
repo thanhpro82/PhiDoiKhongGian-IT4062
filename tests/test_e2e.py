@@ -109,7 +109,7 @@ def scenario_full_match(port, answers):
             expect(c, "SHOP_BUY LASER", 200)
             expect(c, "SHOP_BUY POWER", 200)
             expect(c, "SHOP_BUY MISSILE", 200)
-            expect(c, "STATUS", 200, "Coins: 1900", "Armor: 500 (1/2 lop)", "PhaoLaze: 1 (10 lan ban)",
+            expect(c, "STATUS", 200, "Coins: 2500", "Armor: 500 (1/2 lop)", "PhaoLaze: 1 (10 lan ban)",
                    "TenLua: 1/4")
         print("[PASS] A4. Weapons and armor bought (laser, power, missile, basic armor)")
 

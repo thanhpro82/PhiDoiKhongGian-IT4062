@@ -119,7 +119,7 @@ def run():
                 out = client.wait_for("Cau hoi:")
                 question = out[-1].split("Cau hoi:", 1)[1].strip()
                 client.send(answers[question])
-                client.wait_for("Tra loi dung! +100 coin")
+                client.wait_for("Tra loi dung! +150 coin")
                 print("[PASS] 5. Chest question/answer flow")
 
                 client.send("5", "my team")
@@ -135,7 +135,7 @@ def run():
                 print("[PASS] 6b. Surrender menu asks for confirmation before sending")
 
                 client.send("4")
-                client.wait_for("Coins: 100")
+                client.wait_for("Coins: 150")
                 client.send("0")
                 client.wait_for("221")
                 assert client.proc.wait(timeout=5) == 0

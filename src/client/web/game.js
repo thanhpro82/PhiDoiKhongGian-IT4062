@@ -6,14 +6,14 @@ const logo = title();
 const pages = {hangar: 'Hangar', squad: 'Squads', chest: 'Chests', shop: 'Shop', battle: 'Battle'};
 const prices = [
     ['AMMO30', 'ammo', '30mm ammo', '+50 rounds', 100],
-    ['LASER', 'laser', 'Laser cannon', '400 DMG · needs power', 1000],
+    ['LASER', 'laser', 'Laser cannon', '400 DMG · needs power', 900],
     ['POWER', 'laser', 'Power cell', '+10 laser charges', 100],
-    ['MISSILE', 'missile', 'Missile', '950 DMG · single use', 2000],
+    ['MISSILE', 'missile', 'Missile', '950 DMG · single use', 1500],
     ['ARMOR_BASIC', 'armor', 'Basic armor', '+500 armor · 1 layer', 1000],
     ['ARMOR_REINFORCED', 'armor', 'Reinforced armor', '+1,500 armor · 1 layer', 2000]
 ];
 const tiers = {
-    BRONZE: ['Bronze', 100, ['#742e28','#b75429','#ee9143','#ffdf89']],
+    BRONZE: ['Bronze', 150, ['#742e28','#b75429','#ee9143','#ffdf89']],
     SILVER: ['Silver', 500, ['#333867','#616fad','#a8bbe8','#f1feff']],
     GOLD: ['Gold', 2000, ['#943d15','#ee8215','#ffca1d','#ffff94']]
 };
@@ -34,7 +34,40 @@ let page = 'hangar', register = false, sound = localStorage.sound !== 'off';
 let stream, session, connection = 'Connecting', toastTimer, audio;
 let ship, team, directory = [], battle, target, question, result;
 let messages = [], unread = 0, running = false, dirty = false, previous = '';
-let nextAction;
+let nextAction, impact, combatLog = [];
+let combatStats = {hits:0,hp:0,armor:0,disabled:0};
+function resetCombat() {
+    combatLog = []; impact = null; combatStats = {hits:0,hp:0,armor:0,disabled:0};
+}
+function addCombat(text) {
+    combatLog.unshift(text);
+    combatLog.length = Math.min(40,combatLog.length);
+    previous = '';
+}
+function recordHit(source, victim, weapon, armor, hp, remaining) {
+    impact = {source,victim,weapon,armor:+armor,hp:+hp,until:performance.now()+1100};
+    combatStats.hits++; combatStats.hp += +hp; combatStats.armor += +armor;
+    if (+remaining === 0) combatStats.disabled++;
+    const text = source+' > '+victim+' | '+weapon+' | -'+hp+' HP / -'+armor+' armor'+(+remaining === 0 ? ' | Disabled' : '');
+    addCombat(text);
+    beep(victim === ship?.name ? 130 : 300,.13);
+    return text;
+}
+function recordOwnHit(reply) {
+    const hit = reply.match(/Ban ban '([^']+)' bang (\w+) \(Dam \d+\): giap hap thu (\d+), HP -(\d+) -> HP (\d+)/);
+    if (hit) recordHit(ship.name,...hit.slice(1));
+}
+const locked = () => running === 'action' || !!nextAction;
+function busyControls() {
+    const busy = locked();
+    $('main').setAttribute('aria-busy',String(busy));
+    for (const control of document.querySelectorAll('main button, nav button, dialog button, header button')) {
+        if (['close','help','sound','fullscreen'].includes(control.dataset.action)) continue;
+        if (busy && !control.disabled) control.setAttribute('aria-disabled','true');
+        else control.removeAttribute('aria-disabled');
+    }
+}
+
 
 function beep(frequency = 600, length = .07) {
     if (!sound || !window.AudioContext) return;
@@ -65,12 +98,17 @@ function dialog(label, body) {
     modal.innerHTML = `<div class="section"><h2 id="dialog-title">${label}</h2>${tool('close','close','Close')}</div>${body}`;
     if (!modal.open) modal.showModal();
     modal.querySelector('input')?.focus();
+    busyControls();
 }
 
 function connectionLabel() {
-    $('footer').innerHTML = `<span class="signal ${session ? 'online' : ''}"></span>${connection}`;
+    const status = connection+(locked() ? ' - Working...' : '');
+    if ($('footer').textContent !== status)
+        $('footer').innerHTML = `<span class="signal ${session ? 'online' : ''}"></span>${status}`;
+
     const submit = $('#account button[type=submit]');
     if (submit) submit.disabled = !session;
+    busyControls();
 }
 
 function reset() {
@@ -78,6 +116,7 @@ function reset() {
     page = 'hangar';
     directory = [];
     messages = [];
+    resetCombat(); nextAction = null;
     unread = 0;
     previous = '';
     register = false;
@@ -200,7 +239,7 @@ async function sync(force = false) {
     const signature = JSON.stringify([player, squads, mine, match && [match.sides,match.number,match.pilot]]);
     if (match && !battle) {
         page = 'battle';
-        result = null;
+        if (match.number === 1 && !combatLog.length) result = null;
         if (modal.open) modal.close();
     }
     ship = player;
@@ -215,6 +254,15 @@ async function sync(force = false) {
 function receive(line) {
     const [kind] = line.split(' ');
     if (kind === 'BATTLE_TURN') {
+        const [,turn,,pilot] = line.split(' ');
+        if (+turn === 1) { resetCombat(); result = null; }
+        addCombat('Turn '+turn+' - '+pilot);
+        refresh();
+        return;
+    }
+    if (['BATTLE_PASS','BATTLE_TIMEOUT','BATTLE_SKIP'].includes(kind)) {
+        const [,turn,pilot] = line.split(' ');
+        addCombat('Turn '+turn+': '+pilot+({BATTLE_PASS:' passed',BATTLE_TIMEOUT:' ran out of time',BATTLE_SKIP:' unavailable'}[kind]));
         refresh();
         return;
     }
@@ -224,18 +272,14 @@ function receive(line) {
         if (start) message = `Battle started · ${start[1]} vs ${start[2]}`;
     } else if (kind === 'BATTLE_END') {
         const winner = line.match(/Doi '(\S+)' CHIEN THANG!/);
-        if (winner) result = {won: winner[1] === team?.name, message};
+        result = {won: winner ? winner[1] === team?.name : null, winner:winner?.[1], message};
         previous = '';
         page = 'battle';
         modal.close();
         if (winner) beep(result.won ? 1040 : 160, .45);
     } else if (kind === 'BATTLE_HIT') {
-        const hit = line.match(/: '(\S+)' \(Doi '\S+'\) ban '(\S+)' \(Doi '\S+'\) bang (\w+): Dam \d+, giap hap thu (\d+), HP -(\d+)/);
-        if (hit) {
-            const [,source,target,weapon,armor,hp] = hit;
-            message = `${source} → ${target} · ${weapon} · −${hp} HP · −${armor} armor`;
-            beep(target === ship?.name ? 130 : 300, .13);
-        }
+        const hit = line.match(/: '([^']+)' \(Doi '[^']+'\) ban '([^']+)' \(Doi '[^']+'\) bang (\w+): Dam \d+, giap hap thu (\d+), HP -(\d+) -> HP (\d+)/);
+        if (hit) message = recordHit(...hit.slice(1));
     } else if (kind === 'CHALLENGE') {
         const challenge = line.match(/Doi '(\S+)' \(Doi truong: \S+\) thach dau/);
         if (challenge) message = `${challenge[1]} challenged your squad.`;
@@ -261,16 +305,18 @@ function receive(line) {
 async function run(task, background = false) {
     if (running) {
         // Never lose a click to a periodic refresh or a push notification.
-        if (running === 'sync') nextAction = task;
+        if (running === 'sync' && !nextAction) { nextAction = task; connectionLabel(); }
         return;
     }
     running = background ? 'sync' : 'action';
+    connectionLabel();
     try { await task(); }
     catch (error) {
         if ($('#auth-error')) $('#auth-error').textContent = error.message;
         else toast(error.message, true);
     } finally {
         running = false;
+        connectionLabel();
         if (nextAction) {
             const next = nextAction;
             nextAction = null;
@@ -287,6 +333,8 @@ function refresh() {
 }
 
 function header() {
+    const focused = document.activeElement?.closest('header button');
+    const focusKey = focused?.dataset.action, focusValue = focused?.dataset.value;
     const pilot = ship ? `<div class="pilot">${sprite('fighter',shipColors)}<div><strong>${esc(ship.name)}</strong>
         <small>${team ? esc(team.name) : 'Solo pilot'}</small></div></div>
         ${go('chest',coins(ship.balance)+icon('plus'),'bank')}` : '';
@@ -299,6 +347,8 @@ function header() {
         ${ship ? tool('logout','logout','Account and exit') : ''}
     </div>`;
     if (unread && ship) $('[data-action="inbox"]').classList.add('new');
+    busyControls();
+    if (focusKey) [...$('header').querySelectorAll('button')].find(b => b.dataset.action === focusKey && b.dataset.value === focusValue)?.focus({preventScroll:true});
 }
 
 function login() {
@@ -401,10 +451,10 @@ function squads() {
 
 function chests() {
     return `<div class="panel wide">${section('chest','Quiz chests')}
-        <p>Pick a chest and answer a networking question to win coins.</p>
+        <p>Answer networking questions to earn coins. Questions rotate without repeats until the tier is exhausted.</p>
         ${question ? btn('resume','Resume '+tiers[question.tier][0]+' question','link') : ''}
         <div class="chests">${Object.entries(tiers).map(([key,[name,reward,palette]]) =>
-            btn('open',`${sprite('crate',palette)}<h3>${name}</h3>${coins(reward)}<span>Open chest</span>`,'crate '+key,key)
+            btn('open',`${sprite('crate',palette)}<h3>${name}</h3>${coins(reward)}<span>${{BRONZE:"Easy",SILVER:"Intermediate",GOLD:"Advanced"}[key]}</span>`,'crate '+key,key,!!question)
         ).join('')}</div></div>`;
 }
 
@@ -424,7 +474,7 @@ function shop() {
     return `<div class="panel wide">${section('shop','Ship shop',btn('repair',icon('tool')+'Repair','minor','',closed))}
         <div class="capacity"><span>${ship.cannons+ship.lasers}/4 cannons</span><span>${ship.layers}/2 armor layers</span>
         <span>${ship.missiles}/4 missiles</span><span>${ship.hp} HP</span></div>
-        <div class="products">${prices.map(([key,image,label,desc,cost]) => {
+        <p class="shop-tip">Review equipment effects and confirm the price before buying. Repair: 1 coin per HP.</p><div class="products">${prices.map(([key,image,label,desc,cost]) => {
             const full = (key === 'LASER' && ship.cannons+ship.lasers >= 4) ||
                 (key === 'MISSILE' && ship.missiles >= ship.maxMissiles) ||
                 (key.startsWith('ARMOR') && ship.layers >= ship.maxLayers);
@@ -451,7 +501,10 @@ function lobby() {
     const rivalSize = directory.find(t => t.name === challenge)?.count;
     const mismatch = challenge && rivalSize !== team?.members.length;
     return `<div class="panel wide">${section('battle','Battle',tool('refresh','refresh','Refresh challenges'))}
-        ${result ? `<div class="outcome ${result.won ? 'won' : ''}"><h3>${result.won ? 'Victory!' : 'Defeat'}</h3>${esc(result.message)}</div>` : ''}
+        ${result ? `<div class="outcome ${result.won ? 'won' : ''}"><h3>${result.won === null ? 'Match cancelled' : result.won ? 'Victory!' : 'Defeat'}</h3><p>${result.winner ? 'Winning squad: '+esc(result.winner) : 'No winning squad'}${result.message.includes('dau hang') ? ' - surrender' : result.message.includes('bo cuoc') ? ' - forfeit' : ''}</p>
+            <div class="summary-grid"><span>Hits <strong>${combatStats.hits}</strong></span><span>Hull damage <strong>${combatStats.hp}</strong></span><span>Armor absorbed <strong>${combatStats.armor}</strong></span><span>Ships disabled <strong>${combatStats.disabled}</strong></span></div>
+            <small>Observed since joining this match. ${result.won && result.message.includes('+1000 coin') ? 'Victory reward: 1,000 coins.' : ''}</small>
+            ${btn('dismissResult','Dismiss summary','minor')}</div>` : ''}
         ${!ship.hp ? `<p>Your ship is disabled. Repair the hull before flying again.</p>${btn('repair','Repair hull','primary')}` : ''}
         ${!team ? '<p>Join or create a squad for 1v1, 2v2 or 3v3 battles.</p>'+go('squad','Find a squad','primary') :
         `<p>Match mode: <strong>${team.members.length}v${team.members.length}</strong>. All pilots must be online and have HP before starting.</p>${challenge ? `<div class="challenge"><h3>Challenge from ${esc(challenge)}</h3>
@@ -470,13 +523,18 @@ function arena() {
         target = rival.pilots.find(p => p.hp)?.name;
     function sideView(side, enemy) {
         const palette = enemy ? ['#5c2549','#ac3750','#ff8056','#ffe8ce','#ffca39'] : shipColors;
+        const fx = impact && performance.now() < impact.until ? impact : null;
         return `<div class="${enemy ? 'enemy' : ''}"><h3>${esc(side.name)}</h3>
-            ${side.pilots.map(p => btn('target', `${sprite('fighter',palette)}<span><strong>${esc(p.name)}</strong>${meter(p.hp,1000)}
-                <small>${p.hp ? p.hp+' HP · '+p.armor+' armor' : 'Disabled'}</small></span>`,
-                'pilot-card '+(p.name === target ? 'focus ' : '')+(p.name === battle.pilot ? 'active-pilot' : ''),p.name,!enemy || !p.hp)).join('')}</div>`;
+            ${side.pilots.map(p => {
+                const hit = fx?.victim === p.name, fired = fx?.source === p.name;
+                const indicator = hit ? `<span class="damage-fx" aria-hidden="true">-${fx.hp} HP${fx.armor ? ' / -'+fx.armor+' ARM' : ''}</span>` : '';
+                return btn('target', `${sprite('fighter',palette)}<span><strong>${esc(p.name)}</strong>${meter(p.hp,1000)}
+                <small>${p.hp ? p.hp+' HP · '+p.armor+' armor' : 'Disabled'}</small></span>${indicator}`,
+                'pilot-card '+(p.name === target ? 'focus ' : '')+(p.name === battle.pilot ? 'active-pilot ' : '')+(!p.hp ? 'disabled-ship ' : '')+(hit ? 'hit-fx ' : '')+(fired ? 'fire-fx ' : ''),p.name,!enemy || !p.hp);
+            }).join('')}</div>`;
     }
     return `<div class="panel wide arena">${section('battle','Live battle',tool('refresh','refresh','Refresh battle'))}
-        <div class="turn-banner ${myTurn ? 'your-turn' : ''}"><div><small>TURN ${battle.number}</small><strong>${myTurn ? 'YOUR TURN — choose a weapon' : 'Waiting for '+esc(battle.pilot)}</strong></div><strong id="turn-clock">${Math.max(0,Math.ceil((battle.deadline-performance.now())/1000))}s</strong></div>
+        <div class="turn-banner ${myTurn ? 'your-turn' : ''}"><div><small>TURN ${battle.number} | Active: ${esc(battle.pilot)}</small><strong>${myTurn ? 'YOUR TURN — choose a weapon' : 'Waiting for '+esc(battle.pilot)}</strong></div><strong id="turn-clock" aria-label="Seconds remaining">${Math.max(0,Math.ceil((battle.deadline-performance.now())/1000))}s</strong></div>
         <div class="columns">${sideView(mine,false)}${sideView(rival,true)}</div>
         <p>${ship.hp ? 'Target · <strong>'+esc(target)+'</strong>' : 'Ship disabled · Spectating'}</p>
         <div class="attacks">${[
@@ -487,11 +545,15 @@ function arena() {
             btn('fire',`${icon(image)}${name} × ${left}<small>${damage} DMG</small>`,'',code,!myTurn || !ship.hp || !left || !target)
         ).join('')}</div>
         <div class="actions">${btn('pass','Pass turn','minor','',!myTurn)}${team.leader === ship.name ? btn('surrender','Surrender','minor danger') : ''}</div>
-        <small class="latest">${esc(messages.find(m => m.kind === 'BATTLE_HIT' || m.kind === 'BATTLE_START')?.text || 'Select a rival ship to attack.')}</small>
+        <div class="combat-feed" aria-label="Recent battle events"><h3>Battle log</h3>
+            ${combatLog.slice(0,6).map(text=>`<p>${esc(text)}</p>`).join('') || '<p>Select a rival ship to attack.</p>'}</div>
     </div>`;
 }
 
 function render() {
+    const focused = document.activeElement;
+    const focusKey = focused?.dataset?.action, focusValue = focused?.dataset?.value;
+    const focusRegion = focused?.closest('header, main, nav')?.tagName.toLowerCase();
     const views = {hangar,squad:squads,chest:chests,shop,battle:arena};
     document.body.dataset.screen = ship ? page : 'entry';
     header();
@@ -500,7 +562,13 @@ function render() {
         go(key,icon(key)+label,(key === page ? 'selected' : '')+
             (key === 'battle' && (battle || team?.challenge) || key === 'squad' &&
             (directory.some(t=>t.invited) || team?.requests.length) ? ' new' : ''))).join('') : '';
+    $('nav').querySelector('[data-value="'+page+'"]')?.setAttribute('aria-current','page');
+    document.querySelectorAll('.pilot-card:not(:disabled)').forEach(b => b.setAttribute('aria-pressed',String(b.dataset.value === target)));
     connectionLabel();
+    if (focusRegion && focusKey && !modal.open) {
+        const match = [...document.querySelectorAll(focusRegion+' button[data-action]')].find(b => b.dataset.action === focusKey && b.dataset.value === focusValue && !b.disabled);
+        match?.focus({preventScroll:true});
+    }
 }
 function inbox() {
     unread = 0;
@@ -510,10 +578,10 @@ function inbox() {
 }
 function howTo() {
     dialog('How to play',`<div class="guide">
-        <h3>${icon('chest')} Earn coins</h3><p>Answer the Vietnamese networking quizzes in Chests. Bronze pays 100, Silver 500 and Gold 2,000 coins.</p>
+        <h3>${icon('chest')} Earn coins</h3><p>Answer the Vietnamese networking quizzes in Chests. Bronze pays 150, Silver 500 and Gold 2,000 coins.</p>
         <h3>${icon('shop')} Equip your ship</h3><p>Start with 1,000 HP and 50 rounds. Buy supplies in the shop. Armor absorbs damage before your hull. A repair costs one coin per HP.</p>
         <h3>${icon('squad')} Form a squad</h3><p>Create a squad or ask to join one. Leaders can invite pilots, approve requests and challenge rival squads. To play locally, sign in with a second account in another tab.</p>
-        <h3>${icon('battle')} Win a battle</h3><p>Each team alternates one pilot at a time. You have 12 seconds to choose a target and attack or pass. Missed turns pass automatically. Use the shop or earn coins if you run out. Disable every rival ship to win. Repair and buy armor after the match.</p></div>`);
+        <h3>${icon('battle')} Win a battle</h3><p>Each team alternates one pilot at a time. You have 12 seconds to choose a target and attack or pass. Missed turns pass automatically. Use the shop or earn coins if you run out. Disable every rival ship to win. Repair and buy armor after the match.</p><h3>Keyboard</h3><p>Use 1-5 to switch pages, Q/W/E to fire, P to pass, Tab to navigate, and Escape to close dialogs.</p></div>`);
 }
 function promptName(action, label, placeholder, submit) {
     dialog(label,`<form id="name" data-action="${action}"><input name="value" maxlength="31" required autocomplete="off" placeholder="${placeholder}" aria-label="${placeholder}">
@@ -530,7 +598,8 @@ function checked(value) {
 }
 
 async function change(command, notice) {
-    await request(command);
+    const reply = await request(command);
+    if (command.startsWith('ATTACK ')) recordOwnHit(reply);
     modal.close();
     await sync(true);
     if (notice) toast(notice);
@@ -564,13 +633,15 @@ async function action(key, value) {
         case 'page': modal.close(); page = value; render(); window.scrollTo(0,0); await sync(); break;
         case 'refresh': await sync(true); toast('Up to date.'); break;
         case 'open': {
+            if (question) { quiz(); break; }
             const [,tier,reward,text] = (await request('CHEST_OPEN '+value)).split('|');
             question = {tier,reward:+reward,text};
             render(); quiz(); break;
         }
         case 'answer': await answer(value); break;
-        case 'buy': await change('SHOP_BUY '+value,prices.find(p => p[0] === value)[2]+' purchased.'); break;
+        case 'buyNow': await change('SHOP_BUY '+value,prices.find(p => p[0] === value)[2]+' purchased.'); break;
         case 'target': target = value; render(); break;
+        case 'dismissResult': result = null; render(); break;
         case 'fire': await change('ATTACK '+target+' '+value); break;
         case 'pass': await change('BATTLE_PASS'); break;
         case 'surrenderNow': await change('BATTLE_SURRENDER'); break;
@@ -586,8 +657,9 @@ async function action(key, value) {
 
 document.addEventListener('click', event => {
     const button = event.target.closest('button[data-action]');
-    if (!button) return;
+    if (!button || button.disabled) return;
     const {action:key,value} = button.dataset;
+    if (locked() && !['close','help','sound','fullscreen'].includes(key)) return;
     if (key !== 'sound') beep();
     switch (key) {
         case 'help': howTo(); break;
@@ -620,6 +692,11 @@ document.addEventListener('click', event => {
             team.leader === ship.name ? esc(team.members[1])+' will become leader.' : esc(team.name),'leaveNow'); break;
         case 'resume': quiz(); break;
         case 'repair': repair(); break;
+        case 'buy': {
+            const [, , label, desc, cost] = prices.find(p => p[0] === value);
+            confirmAction('Purchase '+label+'?',esc(desc)+'<br>Price: '+coins(cost)+'<br>Balance after purchase: '+coins(ship.balance-cost),'buyNow',value);
+            break;
+        }
         case 'surrender': confirmAction('Surrender?', 'Your squad will lose the match.', 'surrenderNow'); break;
         default: {
             const currentTurn = battle?.number, chosenTarget = target;
@@ -636,6 +713,7 @@ document.addEventListener('click', event => {
 
 document.addEventListener('submit', event => {
     event.preventDefault();
+    if (locked()) return;
     const form = event.target;
     const data = new FormData(form), value = data.get('value');
     beep();
@@ -653,6 +731,17 @@ document.addEventListener('submit', event => {
         if (form.id === 'answer') await answer(value);
         if (form.id === 'repair') await change('SHIP_REPAIR '+Number(value),'Hull repaired.');
     });
+});
+document.addEventListener('keydown', event => {
+    if (!ship || modal.open || event.repeat || event.altKey || event.ctrlKey || event.metaKey ||
+        event.target.closest('input,textarea,select,[contenteditable]')) return;
+    const key = event.key.toLowerCase();
+    const navPage = Object.keys(pages)[Number(key)-1];
+    const weapons = {q:'CANNON30',w:'LASER',e:'MISSILE'};
+    const button = navPage && /^[1-5]$/.test(key) ? $('nav [data-value="'+navPage+'"]') :
+        page === 'battle' && weapons[key] ? $('[data-action="fire"][data-value="'+weapons[key]+'"]') :
+        page === 'battle' && key === 'p' ? $('[data-action="pass"]') : null;
+    if (button && !button.disabled) { event.preventDefault(); button.click(); }
 });
 document.addEventListener('input', event => {
     if ($('#auth-error')) $('#auth-error').textContent = '';

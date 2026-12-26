@@ -354,14 +354,14 @@ static int build_command(int choice, char *cmd, size_t size) {
             return 1;
         case 13: snprintf(cmd, size, "TEAM_LEAVE"); return 1;
         case 14:
-            TOKEN("Chon loai ruong (BRONZE=100c / SILVER=500c / GOLD=2000c): ", a1);
+            TOKEN("Chon loai ruong (BRONZE=150c / SILVER=500c / GOLD=2000c): ", a1);
             snprintf(cmd, size, "CHEST_OPEN %s", a1);
             return 1;
         case 15:
             printf("  AMMO30           = 100c  / thung 50 vien dan 30mm\n");
-            printf("  LASER            = 1000c / 1 khau phao laze (Dam %d)\n", DAM_LASER);
+            printf("  LASER            = 900c / 1 khau phao laze (Dam %d)\n", DAM_LASER);
             printf("  POWER            = 100c  / bo nguon laze 10 lan ban\n");
-            printf("  MISSILE          = 2000c / 1 qua ten lua (Dam %d, toi da 4)\n", DAM_MISSILE);
+            printf("  MISSILE          = 1500c / 1 qua ten lua (Dam %d, toi da 4)\n", DAM_MISSILE);
             printf("  ARMOR_BASIC      = 1000c / +500 Armor (toi da 2 lop)\n");
             printf("  ARMOR_REINFORCED = 2000c / +1500 Armor (toi da 2 lop)\n");
             TOKEN("Vat pham: ", a1);

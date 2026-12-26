@@ -115,10 +115,12 @@ def run():
                         a.send("ATTACK Orion CANNON30", 409)
                         assert "TURN 2 Orion" in b.send("BATTLE_STATUS UI", 200)
                         b.send("BATTLE_PASS", 200)
+                        assert "BATTLE_PASS 2 Orion" in a.event_matching("BATTLE_PASS")
                         assert "TURN 3 Nova" in a.send("BATTLE_STATUS UI", 200)
                         # No command is sent during the timeout. The poll loop must
                         # advance the turn by itself and notify the waiting browser.
                         b.stream.sock.settimeout(15)
+                        assert "BATTLE_TIMEOUT 3 Nova" in b.event_matching("BATTLE_TIMEOUT")
                         assert "BATTLE_TURN 4 Comets Orion" in b.event_matching("BATTLE_TURN 4")
                         assert "TURN 4 Orion" in b.send("BATTLE_STATUS UI", 200)
                         a.send("BATTLE_PASS", 409)

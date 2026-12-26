@@ -21,6 +21,8 @@ typedef struct {
     int coins;
     Ship ship;
     int team_id;        /* -1 neu chua tham gia doi nao */
+    unsigned char quiz_seen[MAX_QUESTIONS];
+    int quiz_last[4];  /* question index + 1; retained across sessions */
 } User;
 
 typedef struct {

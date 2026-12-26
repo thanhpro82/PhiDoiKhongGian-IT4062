@@ -328,3 +328,53 @@ body:not([data-screen=entry]) > #toast { bottom:clamp(110px,15vh,150px); }
 .turn-banner.your-turn { background:#173c4b; border-color:#64e7ba; }
 #turn-clock { font: bold 24px Consolas,monospace; color:#ffcf46; flex-shrink:0; }
 .pilot-card.active-pilot { outline:2px solid #63e5ff; outline-offset:2px; }
+
+/* Interactive battle and accessible controls */
+button:focus-visible, input:focus-visible, a:focus-visible { outline:3px solid #ffdf89; outline-offset:3px; }
+button[aria-disabled="true"] { opacity:.58; cursor:wait; }
+.skip-link { position:fixed; z-index:10; top:10px; left:10px; transform:translateY(-160%); padding:12px; border-radius:6px; background:#fff; color:#080d32; }
+.skip-link:focus { transform:translateY(0); }
+.pilot-card { position:relative; overflow:hidden; min-width:0; }
+.pilot-card strong, .pilot strong { overflow-wrap:anywhere; }
+.pilot-card.disabled-ship .sprite { filter:grayscale(1); opacity:.4; }
+.pilot-card.disabled-ship { border-style:dashed; }
+.pilot-card.hit-fx { animation:hit-flash .65s ease-out; }
+.pilot-card.fire-fx .sprite { animation:fire-pulse .45s ease-out; }
+.damage-fx { position:absolute; z-index:2; top:3px; right:4px; padding:5px 8px; width:auto!important; border-radius:4px; background:#472238; color:#fff; font-weight:bold; font-size:12px; pointer-events:none; animation:float-damage 1.1s ease-out forwards; }
+@keyframes hit-flash { 0%,35% { box-shadow:inset 0 0 25px #ff7257; transform:translateX(2px); } 100% { box-shadow:none; transform:translateX(0); } }
+@keyframes fire-pulse { 35% { filter:brightness(2); transform:scale(1.12); } }
+@keyframes float-damage { 0% { transform:translateY(12px); opacity:1; } 80% { opacity:1; } 100% { transform:translateY(-5px); opacity:0; } }
+.combat-feed { margin-top:16px; border-top:1px solid var(--line); padding-top:8px; }
+.combat-feed h3 { font-size:15px; margin-bottom:8px; }
+.combat-feed p { font-size:13px; margin:5px 0; overflow-wrap:anywhere; }
+.combat-feed p:first-of-type { color:#ffdf89; }
+.summary-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; margin:12px 0; }
+.summary-grid span { background:#0b1438; padding:10px; border-radius:5px; }
+.summary-grid strong { display:block; color:#ffdf89; font-size:20px; }
+.outcome button { margin-top:10px; }
+.shop-tip { font-size:14px; }
+@media(max-width:480px) {
+    header { gap:8px; padding:10px; }
+    .tools { width:100%; justify-content:center; gap:5px; flex-wrap:wrap; }
+    .pilot { max-width:65%; min-width:0; }
+    .tool, .bank, .minor, .actions button, .choices button { min-height:44px; }
+    .tool { width:44px; }
+    .panel:not(.auth), dialog { padding:14px 10px; }
+    .products { grid-template-columns:minmax(0,1fr); }
+    .product { min-width:0; }
+    .arena .columns { grid-template-columns:repeat(2,minmax(0,1fr)); }
+    .attacks { grid-template-columns:repeat(3,minmax(0,1fr)); }
+    .attacks button { min-width:0; min-height:64px; }
+    .turn-banner { gap:7px; padding:10px; font-size:14px; }
+    #turn-clock { font-size:20px; }
+    .row { flex-wrap:wrap; }
+    .row > div { min-width:0; overflow-wrap:anywhere; }
+    .capacity { flex-wrap:wrap; }
+    nav { padding-bottom:max(10px,env(safe-area-inset-bottom)); }
+}
+@media(prefers-reduced-motion:reduce) {
+    .damage-fx { animation:none!important; }
+}
+
+body:not([data-screen=entry]) footer { display:flex; position:static; width:max-content; max-width:95%; align-self:center; margin:0 0 12px; padding:4px 10px; box-shadow:none; font-size:12px; }
+.damage-fx { color:#fff!important; }
