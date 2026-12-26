@@ -1,0 +1,5 @@
+-Icommon
+-Isrc/server
+-std=gnu11
+-Wall
+-Wextra

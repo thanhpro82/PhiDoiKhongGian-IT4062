@@ -189,7 +189,7 @@ async function sync(force = false) {
     let mine, match;
     try {
         mine = player.squad === 'Chua co doi' ? null : parseTeam(await request('TEAM_INFO'));
-        match = mine?.fighting ? parseMatch(await request('BATTLE_STATUS')) : null;
+        match = mine?.fighting ? parseMatch(await request('BATTLE_STATUS UI')) : null;
     } catch (error) {
         // A kick or the last hit can arrive between two status requests.
         if (dirty) return;
@@ -211,20 +211,29 @@ async function sync(force = false) {
 }
 
 function receive(line) {
-    const [kind, a, b, c, hp, armor] = line.split(' ');
+    const [kind] = line.split(' ');
     let message = line;
-    if (kind === 'BATTLE_START') message = `Battle started · ${a} vs ${c}`;
-    else if (kind === 'BATTLE_END') {
-        message = `${a} defeated ${c}.`;
-        result = {won: a === team?.name, message};
+    if (kind === 'BATTLE_START') {
+        const start = line.match(/Doi '(\S+)' vs Doi '(\S+)' bat dau!/);
+        if (start) message = `Battle started · ${start[1]} vs ${start[2]}`;
+    } else if (kind === 'BATTLE_END') {
+        const winner = line.match(/Doi '(\S+)' CHIEN THANG!/);
+        if (winner) result = {won: winner[1] === team?.name, message};
         previous = '';
         page = 'battle';
         modal.close();
-        beep(result.won ? 1040 : 160, .45);
-    } else if (kind === 'HIT') {
-        message = `${a} → ${b} · ${c} · −${hp} HP · −${armor} armor`;
-        beep(b === ship?.name ? 130 : 300, .13);
-    } else if (kind === 'CHALLENGE') message = `${a} challenged your squad.`;
+        if (winner) beep(result.won ? 1040 : 160, .45);
+    } else if (kind === 'BATTLE_HIT') {
+        const hit = line.match(/: '(\S+)' \(Doi '\S+'\) ban '(\S+)' \(Doi '\S+'\) bang (\w+): Dam \d+, giap hap thu (\d+), HP -(\d+)/);
+        if (hit) {
+            const [,source,target,weapon,armor,hp] = hit;
+            message = `${source} → ${target} · ${weapon} · −${hp} HP · −${armor} armor`;
+            beep(target === ship?.name ? 130 : 300, .13);
+        }
+    } else if (kind === 'CHALLENGE') {
+        const challenge = line.match(/Doi '(\S+)' \(Doi truong: \S+\) thach dau/);
+        if (challenge) message = `${challenge[1]} challenged your squad.`;
+    }
     else if (line.includes('TEAM_ACCEPT_INVITE')) message = `Invitation from ${line.split(' ').at(-1)}.`;
     else if (line.includes('TEAM_APPROVE')) message = `${line.split(' ').at(-1)} wants to join your squad.`;
     else if (line.includes('phe duyet')) message = 'Your squad request was approved.';
@@ -234,7 +243,7 @@ function receive(line) {
     messages.unshift({text: message, time:new Date().toLocaleTimeString(), kind});
     messages.length = Math.min(50,messages.length);
     unread++;
-    if (kind !== 'HIT') { toast(message); beep(800, .18); }
+    if (kind !== 'BATTLE_HIT') { toast(message); beep(800, .18); }
     if (ship) {
         header();
         if (modal.open && $('#inbox')) inbox();
@@ -324,7 +333,7 @@ function hangar() {
         ${stat('ammo','30mm × '+ship.cannons, num(ship.ammo)+' rounds')}
         ${stat('laser','Laser × '+ship.lasers, num(ship.power)+' charges')}
         ${stat('missile','Missiles',ship.missiles+' / '+ship.maxMissiles)}
-        <div class="actions">${btn('repair',icon('tool')+'Repair', '', '', ship.hp === ship.max || (!!battle && !ship.hp))}
+        <div class="actions">${btn('repair',icon('tool')+'Repair', '', '', ship.hp === ship.max || !!battle)}
         ${go('shop',icon('shop')+'Shop','primary')}</div>
         ${!ship.balance ? go('chest',icon('chest')+'Answer quizzes to earn coins','link') : ''}
         ${pending()}
@@ -405,7 +414,7 @@ function quiz() {
 }
 
 function shop() {
-    const closed = ship.hp === ship.max || (battle && !ship.hp);
+    const closed = ship.hp === ship.max || !!battle;
     return `<div class="panel wide">${section('shop','Ship shop',btn('repair',icon('tool')+'Repair','minor','',closed))}
         <div class="capacity"><span>${ship.cannons+ship.lasers}/4 cannons</span><span>${ship.layers}/2 armor layers</span>
         <span>${ship.missiles}/4 missiles</span><span>${ship.hp} HP</span></div>
@@ -413,7 +422,8 @@ function shop() {
             const full = (key === 'LASER' && ship.cannons+ship.lasers >= 4) ||
                 (key === 'MISSILE' && ship.missiles >= ship.maxMissiles) ||
                 (key.startsWith('ARMOR') && ship.layers >= ship.maxLayers);
-            const reason = full ? 'Slots full' : key === 'POWER' && !ship.lasers ? 'Needs laser' :
+            const reason = battle && key.startsWith('ARMOR') ? 'After battle' :
+                full ? 'Slots full' : key === 'POWER' && !ship.lasers ? 'Needs laser' :
                 cost > ship.balance ? 'Need coins' : '';
             return `<div class="product ${key}">${icon(image)}
                 <div><h3>${label}</h3><small>${desc}</small></div>
@@ -466,7 +476,7 @@ function arena() {
         ].map(([code,image,name,damage,left]) =>
             btn('fire',`${icon(image)}${name} × ${left}<small>${damage} DMG</small>`,'',code,!ship.hp || !left || !target)
         ).join('')}</div>
-        <small class="latest">${esc(messages.find(m => m.kind === 'HIT' || m.kind === 'BATTLE_START')?.text || 'Select a rival ship to attack.')}</small>
+        <small class="latest">${esc(messages.find(m => m.kind === 'BATTLE_HIT' || m.kind === 'BATTLE_START')?.text || 'Select a rival ship to attack.')}</small>
     </div>`;
 }
 
@@ -492,7 +502,7 @@ function howTo() {
         <h3>${icon('chest')} Earn coins</h3><p>Answer the Vietnamese networking quizzes in Chests. Bronze pays 100, Silver 500 and Gold 2,000 coins.</p>
         <h3>${icon('shop')} Equip your ship</h3><p>Start with 1,000 HP and 50 rounds. Buy supplies in the shop. Armor absorbs damage before your hull. A repair costs one coin per HP.</p>
         <h3>${icon('squad')} Form a squad</h3><p>Create a squad or ask to join one. Leaders can invite pilots, approve requests and challenge rival squads. To play locally, sign in with a second account in another tab.</p>
-        <h3>${icon('battle')} Win a battle</h3><p>Select a rival and choose an attack. Use the shop or earn coins if you run out. Disable every rival ship to win. Disabled pilots can repair after the match.</p></div>`);
+        <h3>${icon('battle')} Win a battle</h3><p>Select a rival and choose an attack. Use the shop or earn coins if you run out. Disable every rival ship to win. Repair and buy armor after the match.</p></div>`);
 }
 function promptName(action, label, placeholder, submit) {
     dialog(label,`<form id="name" data-action="${action}"><input name="value" maxlength="31" required autocomplete="off" placeholder="${placeholder}" aria-label="${placeholder}">

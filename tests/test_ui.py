@@ -79,6 +79,24 @@ def run():
                         assert "Orion" in a.read_event()["message"]
                         assert "User: Nova" in a.send("STATUS", 200)
                         assert "User: Orion" in b.send("STATUS", 200)
+                        b.send("TEAM_LEAVE", 200)
+                        assert "Orion" in a.read_event()["message"]
+                        b.send("TEAM_CREATE Comets", 201)
+                        a.send("CHALLENGE_SEND Comets", 200)
+                        assert b.read_event()["message"].startswith("CHALLENGE |")
+                        assert "Comets Orion 1 0 0 0 1" in a.send("TEAM_LIST UI", 200)
+                        b.send("CHALLENGE_ACCEPT Stars", 200)
+                        assert a.read_event()["message"].startswith("BATTLE_START |")
+                        assert a.send("BATTLE_STATUS UI", 200) == (
+                            "200 BATTLE_STATUS Stars 1 Nova 1000 0 Comets 1 Orion 1000 0"
+                        )
+                        a.send("ATTACK Orion CANNON30", 200)
+                        assert b.read_event()["message"].startswith("BATTLE_HIT |")
+                        assert "Orion 990 0" in b.send("BATTLE_STATUS UI", 200)
+                        b.send("BATTLE_SURRENDER", 200)
+                        assert "'Stars' CHIEN THANG!" in a.read_event()["message"]
+                        assert "'Stars' CHIEN THANG!" in b.read_event()["message"]
+                        a.send("BATTLE_STATUS UI", 404)
                         a.send("LOGOUT", 200)
                         a.send("STATUS", 401)
                         b.send("QUIT", 221)

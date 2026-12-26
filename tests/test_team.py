@@ -9,9 +9,11 @@ including push notifications (210) and edge cases.
 
 import os
 import select
+import shutil
 import socket
 import subprocess
 import sys
+import tempfile
 import time
 
 PORT = 5599
@@ -80,21 +82,27 @@ def assert_code(resp: str, expected_code: str, ctx: str):
 
 def run_tests():
     repo_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    # Chay server tren ban sao tam cua data/ va cong ngau nhien de khong dung toi du lieu repo
+    workdir = tempfile.mkdtemp(prefix="pdkg_team_")
+    shutil.copytree(os.path.join(repo_root, "data"), os.path.join(workdir, "data"))
+    with socket.socket() as probe:
+        probe.bind(("127.0.0.1", 0))
+        port = probe.getsockname()[1]
     proc = subprocess.Popen(
-        [SERVER_BIN, str(PORT)],
-        cwd=repo_root,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
+        [SERVER_BIN, str(port)],
+        cwd=workdir,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
     )
     time.sleep(0.4)
     assert proc.poll() is None, "Server failed to start!"
 
     clients = []
     try:
-        c1 = TestClient("pilot1")
-        c2 = TestClient("pilot2")
-        c3 = TestClient("pilot3")
-        c4 = TestClient("pilot4")
+        c1 = TestClient("pilot1", port)
+        c2 = TestClient("pilot2", port)
+        c3 = TestClient("pilot3", port)
+        c4 = TestClient("pilot4", port)
         clients = [c1, c2, c3, c4]
 
         # 1. Unauthenticated checks (401)
@@ -260,6 +268,8 @@ def run_tests():
             proc.wait(timeout=3)
         except subprocess.TimeoutExpired:
             proc.kill()
+            proc.wait(timeout=3)
+        shutil.rmtree(workdir, ignore_errors=True)
 
 
 if __name__ == "__main__":

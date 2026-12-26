@@ -1,5 +1,6 @@
 #include "shop.h"
 #include "auth.h"
+#include "battle.h"
 #include <limits.h>
 #include <stdio.h>
 #include <string.h>
@@ -76,6 +77,11 @@ void cmd_shop_buy(GameServer *gs, ClientSession *cli, const char *item) {
             send_to_client(cli, "400 Vat pham khong hop le.\n");
             return;
         }
+        /* Khong cho lap giap giua tran (giap bi tieu hao khi trung dan) */
+        if (battle_user_in_match(gs, cli->user_idx)) {
+            send_to_client(cli, "409 Khong the lap giap khi dang trong tran dau!\n");
+            return;
+        }
         if (ship.armor_layers >= SHIP_MAX_ARMOR_LAYERS || ship.armor > INT_MAX - armor) {
             send_to_client(cli, "409 Da dat gioi han giap.\n");
             return;
@@ -102,12 +108,14 @@ void cmd_ship_repair(GameServer *gs, ClientSession *cli, int hp_amount) {
         return;
     }
 
-    const User *user = &gs->users[cli->user_idx];
-    Ship ship = user->ship;
-    if (ship.hp <= 0 && user->team_id >= 0 && gs->teams[user->team_id].match_id >= 0) {
-        send_to_client(cli, "409 Wait for the match to end before rebuilding.\n");
+    /* Phi thuyen bi ha (HP 0) phai nam ngoai cuoc chien cho toi khi tran dau ket thuc */
+    if (battle_user_in_match(gs, cli->user_idx)) {
+        send_to_client(cli, "409 Khong the sua chua tau khi dang trong tran dau!\n");
         return;
     }
+
+    const User *user = &gs->users[cli->user_idx];
+    Ship ship = user->ship;
     if (ship.hp >= SHIP_MAX_HP) {
         send_to_client(cli, "409 Tau da day HP.\n");
         return;

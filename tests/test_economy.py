@@ -86,6 +86,8 @@ def run(binary):
                 expect(client, "CHEST_ANSWER A", 409)
                 expect(client, "STATUS", 200, f"Coins: {coins} |")
                 answer = open_chest(client, tier)
+                # No reroll: a chest with an unanswered question blocks opening another one
+                expect(client, "CHEST_OPEN BRONZE", 409, "chua tra loi")
                 expect(client, "CHEST_ANSWER", 400)
                 expect(client, f"CHEST_ANSWER\t{answer.swapcase()}  ", 200, f"+{reward} coin")
                 expect(client, f"CHEST_ANSWER {answer}", 409)
