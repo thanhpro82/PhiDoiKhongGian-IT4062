@@ -7,7 +7,7 @@ ifeq ($(OS),Windows_NT)
     PYTHON ?= python
     CLEAN_CMD = cmd /C del /Q server.exe client.exe *.o src\server\*.o src\client\*.o 2>NUL
 else
-    LIBS =
+    LIBS = -lm
     EXE =
     PYTHON ?= python3
     CLEAN_CMD = rm -f server client *.o src/server/*.o src/client/*.o

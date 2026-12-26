@@ -20,7 +20,8 @@ Mở [Space Squadron](http://127.0.0.1:8080) trong trình duyệt. Lệnh trên 
 1. Chọn **Register** để tạo tài khoản hoặc **Sign in** để đăng nhập. Dùng mật khẩu riêng cho trò chơi vì server hiện lưu mật khẩu dạng văn bản trong `data/accounts.txt`. Tên đăng nhập gồm chữ, số, dấu gạch dưới, gạch nối hoặc dấu chấm. Mật khẩu dùng ký tự ASCII in được, không có khoảng trắng. Mỗi trường có tối đa 31 ký tự.
 2. Trong **Chests**, trả lời câu hỏi để kiếm coin. **Shop** bán trang bị và sửa tàu. **Hangar** hiển thị chỉ số hiện tại.
 3. Để thử nhiều người trên một máy, mở thêm tab và đăng nhập bằng tài khoản khác. Trong **Squads**, mỗi người có thể tạo đội riêng hoặc tham gia đội qua lời mời, yêu cầu và phê duyệt. Mỗi đội có tối đa ba người.
-4. Trong **Battle**, đội trưởng thách đấu đội khác. Đội trưởng bên kia nhận hoặc từ chối. Khi trận đấu bắt đầu, chọn tàu đối phương và nhấn nút tấn công. Có thể quay lại cửa hàng để mua thêm đạn. Chỉ có thể sửa tàu và mua giáp sau khi trận đấu kết thúc.
+4. Trong **Battle**, đội trưởng gửi hoặc chấp nhận lời thách đấu. Sau 2 giây đếm ngược, cả hai đội cùng điều khiển tàu trong nửa bản đồ của mình.
+5. Di chuyển bằng **WASD** hoặc phím mũi tên, ngắm bằng chuột, giữ chuột trái hoặc **Space** để bắn. Nhấn **1 / 2 / 3** để chọn pháo 30 mm, laze hoặc tên lửa. Trên màn hình cảm ứng, dùng nút **Move** và kéo trên bản đồ để ngắm bắn. Trận đấu vẫn tiếp diễn khi vào **Shop**.
 
 Nút chuông mở thông báo. Nút thoát cho phép đăng xuất hoặc ngắt kết nối. Mỗi tab có một phiên TCP riêng. Đăng nhập lại sau khi tải lại trang. Coin và chỉ số tàu được lưu trên đĩa. Đội và trận đấu chỉ tồn tại trong thời gian server chạy.
 
@@ -85,18 +86,18 @@ PhiDoiKhongGian-IT4062/
 - **Đội chơi:** Tối đa **3 người chơi / đội**, mỗi người chỉ thuộc 1 đội. Người tạo đội là **Đội trưởng** (có quyền mời, phê duyệt yêu cầu vào đội, đuổi thành viên, gửi/chấp nhận/từ chối thách đấu). Đội trưởng rời đội → quyền chuyển cho thành viên kế tiếp; đội không còn ai → giải tán.
 - **Phi thuyền khởi đầu:**
   - `HP = 1000` (tối đa `1000`), `Armor = 0`
-  - `1` khẩu pháo tự động 30mm với `50` viên đạn (`Dam = 200` / viên)
+  - `1` khẩu pháo tự động 30mm với `50` viên đạn (`Dam = 10` / viên)
   - Giới hạn trang bị: tối đa **4 khẩu pháo** (tổng pháo 30mm + pháo laze), **4 tên lửa**, **2 lớp giáp**.
 - **Rương kho báu (Quiz):** trả lời đúng câu hỏi (không phân biệt hoa thường) để nhận thưởng
-  - Rương Đồng (`BRONZE`): `+150 coin`
+  - Rương Đồng (`BRONZE`): `+100 coin`
   - Rương Bạc (`SILVER`): `+500 coin`
   - Rương Vàng (`GOLD`): `+2000 coin`
   - Mỗi lúc chỉ có 1 câu hỏi đang mở: phải trả lời trước khi mở rương khác (chống đổi câu hỏi). Trả lời sai thì mất rương.
 - **Cửa hàng & Sửa chữa:**
   - Đạn pháo tự động 30mm: `100 coin / thùng 50 viên`
-  - Pháo laze (`Dam = 400`): `900 coin / khẩu`
+  - Pháo laze (`Dam = 100`): `1000 coin / khẩu`
   - Bộ nguồn pháo laze (`10` lần bắn, cần có pháo laze): `100 coin / bộ`
-  - Tên lửa (`Dam = 950`): `1500 coin / quả`
+  - Tên lửa (`Dam = 800`): `2000 coin / quả`
   - Giáp cơ bản (`Armor = 500`): `1000 coin`
   - Giáp tăng cường (`Armor = 1500`): `2000 coin`
   - Sửa chữa tàu: `1 coin / 1 HP`
@@ -104,7 +105,8 @@ PhiDoiKhongGian-IT4062/
   - Đội trưởng gửi lời thách đấu, đội trưởng đối phương chấp nhận hoặc từ chối. Cả 2 đội bị khóa thành viên trong suốt trận.
   - Chỉ hỗ trợ **1v1, 2v2, 3v3**. Hai đội phải có cùng số thành viên khi thách đấu và khi chấp nhận. Tất cả phi công phải trực tuyến và có HP lớn hơn 0 khi bắt đầu trận. Nếu thay đổi đội hình trước khi chấp nhận, phải cân bằng lại số thành viên hoặc từ chối lời mời.
   - Mỗi lệnh `ATTACK` bắn 1 phát: `CANNON30` tốn 1 viên đạn, `LASER` tốn 1 lần bắn nguồn laze, `MISSILE` tốn 1 quả tên lửa.
-  - Turn-based PvP: the challenging team acts first. Teams alternate, rotating through living online pilots. The active pilot has 12 seconds to fire once or use `BATTLE_PASS`; timeout automatically advances the turn. Out-of-turn attacks and passes are rejected. If a team has no living online pilot, it forfeits without a reward.
+  - Máy chủ mô phỏng 50 bước/giây, gửi trạng thái 25 lần/giây. Trình duyệt dự đoán chuyển động của tàu mình, hiệu chỉnh theo số thứ tự thao tác máy chủ đã nhận và vẽ hiệu ứng ngay khi bắn. Máy chủ kiểm tra tốc độ, vị trí, thời gian hồi, đạn và va chạm.
+  - Khi hai đội hết đạn, chờ mọi viên đạn trên bản đồ trúng đích hoặc bay ra ngoài rồi so tổng HP còn lại của hai đội. Giáp không tính vào tổng. Bằng HP hoặc cùng bị hạ trong một bước mô phỏng thì hòa. Chỉ thắng bằng cách hạ toàn bộ tàu đối phương mới nhận thưởng.
   - 1 điểm `Armor` hấp thụ (và bị tiêu hao) 1 điểm `Dam`; sát thương dư trừ vào `HP` (không âm).
   - Phi thuyền `HP == 0` bị hạ: không thể bắn và không bị nhắm bắn. Đội nào bị hạ toàn bộ phi thuyền trước sẽ **thua cuộc**.
   - **Thưởng chiến thắng:** hạ toàn bộ đối phương → **mỗi thành viên** đội thắng nhận **+1000 coin**. Thắng do đối phương bỏ cuộc / đầu hàng không có thưởng.
@@ -146,7 +148,7 @@ Tài khoản mẫu: `pilot1` … `pilot6`, mật khẩu `123456` (500 coin mỗi
 
 - **Báo cáo chi tiết đồ án:** [docs/BAO_CAO.md](docs/BAO_CAO.md) – kiến trúc, giao thức, luật chơi chốt, cài đặt, kiểm thử.
 - **Kịch bản demo từng bước:** [docs/DEMO.md](docs/DEMO.md) – 2 đội × 3 phi công, toàn bộ chức năng và tình huống mất kết nối giữa trận.
-- **Kiểm thử tự động:** `make test` chạy 5 bộ test qua TCP thật (mỗi bộ khởi động server trên bản sao tạm của `data/` và cổng ngẫu nhiên, không làm thay đổi dữ liệu repo):
+- **Kiểm thử tự động** dùng `make test` để chạy sáu bộ kiểm thử trên dữ liệu tạm.
 
 | Bộ test | Phạm vi |
 |---|---|
@@ -154,13 +156,12 @@ Tài khoản mẫu: `pilot1` … `pilot6`, mật khẩu `123456` (500 coin mỗi
 | `test_economy.py` | 3 loại rương, 6 vật phẩm, giới hạn slot, thiếu coin, sửa tàu, lỗi ghi file |
 | `test_battle.py` | Thách đấu, công thức Armor/HP, 3 loại vũ khí, thắng/thua, thưởng chiến thắng, đầu hàng, bỏ cuộc khi mất kết nối |
 | `test_client.py` | Điều khiển client CLI thật qua stdin/stdout |
+| `test_ui.py` | Gateway, hai phiên web và luồng dữ liệu trận đấu |
 | `test_e2e.py` | Kịch bản tích hợp 3 vs 3 đầy đủ, mất kết nối giữa trận, dữ liệu phân mảnh, 60 kết nối đồng thời |
 
 - **Log kết quả:** [docs/test-logs/](docs/test-logs/) (Linux – gcc 13, Windows – MinGW gcc 15). Toàn bộ test cũng được chạy với server biên dịch bằng `-fsanitize=address,undefined` trên Linux, không phát hiện lỗi bộ nhớ (server không cấp phát động).
 
 
 ### UI / economy improvements (#12-#14)
-- Battle UI shows the active pilot, countdown, hit damage, disabled ships, pass/timeout notices, and an end-of-match summary based on events observed during the session.
+- `node tests/test_browser.mjs` chạy hai phiên Chrome trên dữ liệu tạm, kiểm tra trận hết đạn và trận hạ tàu. Cần Node.js 22+, Chrome và server đã biên dịch.
 - 42 networking questions (14 per tier); each account sees every question in a tier before cycling, without consecutive repeats. Rotation history lasts until the server restarts; saved coins and ship equipment persist on disk.
-- Shop displays stats and price confirmation. Bronze rewards 150 coins, laser costs 900, missile costs 1500; repair remains 1 coin/HP.
-- Keyboard: 1-5 navigate, Q/W/E fire, P passes, Tab moves focus, Escape closes dialogs. Reduced-motion preference is respected.

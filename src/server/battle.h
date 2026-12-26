@@ -8,7 +8,7 @@ void cmd_challenge_accept(GameServer *gs, ClientSession *cli, const char *from_t
 void cmd_challenge_decline(GameServer *gs, ClientSession *cli, const char *from_team);
 void cmd_battle_status(GameServer *gs, ClientSession *cli, int for_ui);
 void cmd_attack(GameServer *gs, ClientSession *cli, const char *target_user, const char *weapon);
-void cmd_battle_pass(GameServer *gs, ClientSession *cli);
+void cmd_input(GameServer *gs, ClientSession *cli, const char *line);
 void battle_tick(GameServer *gs);
 long long now_ms(void);
 /* Doi truong dau hang: doi phuong thang ngay, khong ai duoc thuong coin */

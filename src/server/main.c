@@ -23,13 +23,6 @@
 
 static GameServer g_server;
 
-/*
- * Tong thoi gian toi da (ms) Server chiu cho 1 client "nhan" du lieu trong 1 vong poll().
- * Client khong doc (hoac doc nho giot) vuot qua ngan sach nay se bi ngat ket noi, nen 1 client
- * xau khong the lam cham nhung nguoi choi khac qua SEND_STALL_BUDGET_MS moi vong lap.
- */
-#define SEND_STALL_BUDGET_MS 500
-
 long long now_ms(void) {
 #ifdef _WIN32
     return (long long)GetTickCount64();
@@ -40,44 +33,31 @@ long long now_ms(void) {
 #endif
 }
 
-/*
- * Gui toan bo thong diep toi client. Socket o che do non-blocking: neu bo dem gui day thi cho
- * POLLOUT, nhung tong thoi gian cho cua client trong vong poll() hien tai khong vuot qua
- * SEND_STALL_BUDGET_MS. Het ngan sach hoac loi -> danh dau `closing` de vong lap chinh ngat.
- */
+/* Never wait on a slow reader in the simulation thread. */
+static void flush_output(ClientSession *cli) {
+    while (cli->queued > 0) {
+        int n = send(cli->sock, cli->output, cli->queued, 0);
+        if (n < 0 && is_wouldblock()) return;
+        if (n <= 0) {
+            cli->closing = 1;
+            return;
+        }
+        cli->queued -= n;
+        memmove(cli->output, cli->output + n, cli->queued);
+    }
+}
+
 int send_to_client(ClientSession *cli, const char *msg) {
     if (!cli || cli->closing || !IS_VALIDSOCKET(cli->sock)) return 0;
-    int len = (int)strlen(msg);
-    int total = 0;
-    while (total < len) {
-        int s = send(cli->sock, msg + total, len - total, 0);
-        if (s > 0) {
-            total += s;
-            continue;
-        }
-        if (s < 0 && is_wouldblock()) {
-            long remaining = SEND_STALL_BUDGET_MS - cli->send_wait_ms;
-            if (remaining > 0) {
-                struct pollfd pfd;
-                pfd.fd = cli->sock;
-                pfd.events = POLLOUT;
-                pfd.revents = 0;
-                long long t0 = now_ms();
-                int ready = poll(&pfd, 1, (int)remaining);
-                cli->send_wait_ms += (long)(now_ms() - t0);
-                if (ready > 0 && (pfd.revents & POLLOUT)) continue;
-#ifndef _WIN32
-                if (ready < 0 && errno == EINTR) continue;
-#endif
-            }
-            printf("[!] Client %s:%d khong nhan du lieu kip thoi, se ngat ket noi.\n",
-                   cli->ip, cli->port);
-            fflush(stdout);
-        }
+    size_t len = strlen(msg);
+    if (cli->queued + len > sizeof(cli->output)) {
         cli->closing = 1;
         return 0;
     }
-    return 1;
+    memcpy(cli->output + cli->queued, msg, len);
+    cli->queued += (int)len;
+    flush_output(cli);
+    return !cli->closing;
 }
 
 void notify_user(GameServer *gs, const char *username, const char *msg) {
@@ -166,8 +146,8 @@ static int dispatch_command(GameServer *gs, ClientSession *cli, const char *line
         cmd_battle_status(gs, cli, strcasecmp(arg1, "UI") == 0);
     } else if (strcasecmp(cmd, "ATTACK") == 0) {
         cmd_attack(gs, cli, arg1, arg2);
-    } else if (strcasecmp(cmd, "BATTLE_PASS") == 0) {
-        cmd_battle_pass(gs, cli);
+    } else if (strcasecmp(cmd, "INPUT") == 0) {
+        cmd_input(gs, cli, line);
     } else if (strcasecmp(cmd, "BATTLE_SURRENDER") == 0) {
         cmd_battle_surrender(gs, cli);
     } else if (strcasecmp(cmd, "QUIT") == 0 || strcasecmp(cmd, "EXIT") == 0) {
@@ -240,8 +220,10 @@ static int handle_client_read(GameServer *gs, ClientSession *cli) {
         /* Log command names only. LOGIN and REGISTER contain passwords. */
         char verb[32] = "";
         sscanf(cmd_line, "%31s", verb);
-        printf("[CMD %s:%d] %s\n", cli->ip, cli->port, verb);
-        fflush(stdout);
+        if (strcasecmp(verb, "INPUT") != 0) {
+            printf("[CMD %s:%d] %s\n", cli->ip, cli->port, verb);
+            fflush(stdout);
+        }
 
         if (dispatch_command(gs, cli, cmd_line) < 0) {
             return -1;
@@ -253,6 +235,7 @@ static int handle_client_read(GameServer *gs, ClientSession *cli) {
 /* Bat TCP keepalive de phat hien ket noi "chet" (mat mang khong co FIN/RST) */
 static void enable_keepalive(socket_t sock) {
     int on = 1;
+    setsockopt(sock, IPPROTO_TCP, TCP_NODELAY, (const char *)&on, sizeof(on));
     setsockopt(sock, SOL_SOCKET, SO_KEEPALIVE, (const char *)&on, sizeof(on));
 #ifdef _WIN32
     struct tcp_keepalive ka;
@@ -368,7 +351,9 @@ int main(int argc, char *argv[]) {
     fds[0].events = POLLIN;
 
     while (1) {
-        int ready = poll(fds, (nfds_t)(1 + g_server.client_count), g_server.match_count ? 100 : -1);
+        for (int i = 0; i < g_server.client_count; ++i)
+            fds[i+1].events = POLLIN | (g_server.clients[i].queued ? POLLOUT : 0);
+        int ready = poll(fds, (nfds_t)(1 + g_server.client_count), g_server.match_count ? 8 : -1);
         if (ready < 0) {
 #ifndef _WIN32
             if (errno == EINTR) continue;
@@ -377,10 +362,6 @@ int main(int argc, char *argv[]) {
             break;
         }
 
-        /* Moi vong poll(), moi client duoc cap lai ngan sach cho gui du lieu */
-        for (int k = 0; k < g_server.client_count; ++k) {
-            g_server.clients[k].send_wait_ms = 0;
-        }
         battle_tick(&g_server);
 
         /* 1. Chap nhan ket noi moi */
@@ -426,6 +407,7 @@ int main(int argc, char *argv[]) {
             ClientSession *cli = &g_server.clients[i - 1];
             if (rev == 0 || cli->closing) continue;
 
+            if (rev & POLLOUT) flush_output(cli);
             if (rev & (POLLERR | POLLNVAL)) {
                 cli->closing = 1;
             } else if (rev & POLLIN) {

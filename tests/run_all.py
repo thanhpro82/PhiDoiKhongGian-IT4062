@@ -25,7 +25,7 @@ SUITES = [
     ("test_battle.py", "Challenge & battle (issues #9, #10)"),
     ("test_client.py", "CLI client smoke test (issue #4)"),
     ("test_e2e.py", "End-to-end integration (issue #4)"),
-    ("test_ui.py", "Web gateway, LAN mode and timed battle turns"),
+    ("test_ui.py", "Web gateway, LAN mode and real-time arena"),
 ]
 
 

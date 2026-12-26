@@ -1,21 +1,6 @@
-/*
- * MODULE: THACH DAU & CHIEN DAU THEO DOI (CHALLENGE & BATTLE)
- * Phu trach: Khanh (Issue #9 - Thach dau & Quan ly tran dau,
- *                   Issue #10 - Co che Vu khi / Giap / HP & Phan dinh thang thua)
- * Tham khao dac ta lenh trong docs/PROTOCOL.md (Muc 2.5)
- *
- * Luat chien dau:
- *   - Moi luot mot phat ban. Hai doi luan phien, thanh vien xoay vong.
- *   - Sat thuong va thoi gian luot duoc dinh nghia trong protocol.h.
- *   - Moi 1 diem Armor hap thu (va bi tieu hao) 1 diem Dam; sat thuong du tru vao HP (HP >= 0).
- *     Khi Armor ve 0, so lop giap duoc reset de phi cong co the mua lai giap.
- *   - Phi thuyen HP == 0 la "da bi ha": khong the ban va khong the bi nham ban.
- *   - Doi nao bi ha toan bo phi thuyen truoc se thua; tran dau duoc giai phong (match_id = -1).
- *   - Doi thang (ha toan bo doi phuong) duoc thuong REWARD_BATTLE_WIN coin cho MOI thanh vien.
- *     Thang do doi phuong roi mang / dau hang (BATTLE_SURRENDER) khong duoc thuong.
- *   - Doi truong co the dau hang (BATTLE_SURRENDER): doi phuong thang ngay lap tuc.
- */
-
+/* Shared challenge lifecycle and authoritative 50 Hz arena. */
+#include <math.h>
+#include <stdlib.h>
 #include "battle.h"
 #include "auth.h"
 #include "team.h"
@@ -167,83 +152,24 @@ static void match_finish(GameServer *gs, int mid, const char *announce) {
     fflush(stdout);
 }
 
-/* Alternate teams; within each team, rotate through living online pilots.
- * Offline ships remain valid targets. If a side has no living online pilot,
- * it forfeits without a victory reward. */
-static int eligible(const GameServer *gs, int uid) {
-    return uid >= 0 && gs->users[uid].ship.hp > 0 && user_is_online(gs, uid);
+static Pilot *find_pilot(Match *m, int uid) {
+    for (int i = 0; i < m->pilot_count; i++)
+        if (m->pilots[i].uid == uid) return &m->pilots[i];
+    return NULL;
 }
 
-static int team_can_act(const GameServer *gs, int tid) {
-    const Team *t = &gs->teams[tid];
-    for (int i = 0; i < t->member_count; ++i)
-        if (eligible(gs, auth_find_user(gs, t->members[i]))) return 1;
-    return 0;
-}
-
-static void start_turn(GameServer *gs, int mid, int side) {
-    Match *m = &gs->matches[mid];
-    int tid = side ? m->team_b_id : m->team_a_id;
-    int opp = side ? m->team_a_id : m->team_b_id;
-    Team *t = &gs->teams[tid];
-    char note[320];
+static void spawn_team(GameServer *gs, Match *m, int side) {
+    Team *t = &gs->teams[side ? m->team_b_id : m->team_a_id];
     for (int i = 0; i < t->member_count; ++i) {
-        int index = (m->next_member[side] + i) % t->member_count;
-        int uid = auth_find_user(gs, t->members[index]);
-        if (!eligible(gs, uid)) continue;
-        m->next_member[side] = (index + 1) % t->member_count;
-        m->turn_side = side;
-        m->turn_user = uid;
-        m->turn_number++;
-        m->turn_deadline = now_ms() + BATTLE_TURN_MS;
-        snprintf(note, sizeof(note), "210 BATTLE_TURN %u %s %s %d\n",
-                 m->turn_number, t->name, gs->users[uid].username, BATTLE_TURN_MS);
-        notify_team(gs, m->team_a_id, note);
-        notify_team(gs, m->team_b_id, note);
-        return;
+        Pilot *p = &m->pilots[m->pilot_count++];
+        p->uid = auth_find_user(gs, t->members[i]);
+        p->side = side;
+        p->x = side ? 1050 : 150;
+        p->y = 640 * (i + 1) / (t->member_count + 1);
+        p->aim_x = side ? 0 : 1200;
+        p->aim_y = (int)p->y;
+        p->weapon = WEAPON_CANNON30;
     }
-    if (!team_can_act(gs, opp)) {
-        snprintf(note, sizeof(note), "210 BATTLE_END | Tran #%d bi huy: no living online pilots.\n", mid);
-    } else snprintf(note, sizeof(note),
-             "210 BATTLE_END | Tran #%d ket thuc: Doi '%s' bo cuoc (no living online pilot). Doi '%s' CHIEN THANG!\n",
-             mid, t->name, gs->teams[opp].name);
-    match_finish(gs, mid, note);
-}
-
-static void report_skipped_turn(GameServer *gs, Match *m, const char *kind) {
-    char note[160];
-    snprintf(note, sizeof(note), "210 %s %u %s\n", kind, m->turn_number,
-             gs->users[m->turn_user].username);
-    notify_team(gs, m->team_a_id, note);
-    notify_team(gs, m->team_b_id, note);
-}
-
-void battle_tick(GameServer *gs) {
-    for (int i = 0; i < MAX_MATCHES; ++i) {
-        Match *m = &gs->matches[i];
-        if (m->active && (now_ms() >= m->turn_deadline || !eligible(gs, m->turn_user))) {
-            report_skipped_turn(gs, m, now_ms() >= m->turn_deadline ? "BATTLE_TIMEOUT" : "BATTLE_SKIP");
-            start_turn(gs, i, 1 - m->turn_side);
-        }
-    }
-}
-
-void cmd_battle_pass(GameServer *gs, ClientSession *cli) {
-    User *u = require_logged_in(gs, cli);
-    if (!u) return;
-    if (!team_in_match(gs, u->team_id)) {
-        send_to_client(cli, "409 No active battle.\n");
-        return;
-    }
-    int mid = gs->teams[u->team_id].match_id;
-    Match *m = &gs->matches[mid];
-    if (m->turn_user != cli->user_idx) {
-        send_to_client(cli, "409 Wait for your turn.\n");
-        return;
-    }
-    send_to_client(cli, "200 Turn passed.\n");
-    report_skipped_turn(gs, m, "BATTLE_PASS");
-    start_turn(gs, mid, 1 - m->turn_side);
 }
 
 /*
@@ -292,6 +218,11 @@ void battle_on_player_offline(GameServer *gs, int user_idx) {
     notify_team_except(gs, tid, u->username, note);
     notify_team(gs, opp, note);
 
+    Pilot *pilot = find_pilot(&gs->matches[mid], user_idx);
+    if (pilot) {
+        pilot->streaming = pilot->dx = pilot->dy = pilot->trigger = pilot->tap = 0;
+        pilot->seq = 0;
+    }
     if (team_online_count(gs, tid) > 0) return;
 
     /* Ca doi deu da roi mang -> xu thua (bo cuoc) de khong treo tran dau */
@@ -467,10 +398,6 @@ void cmd_challenge_accept(GameServer *gs, ClientSession *cli, const char *from_t
         send_to_client(cli, resp);
         return;
     }
-    if (!team_can_act(gs, my_tid) || !team_can_act(gs, from_tid)) {
-        send_to_client(cli, "409 Both squads need a living online pilot.\n");
-        return;
-    }
     if (team_alive_count(gs, my_tid) != mine->member_count ||
         team_alive_count(gs, from_tid) != from->member_count ||
         team_online_count(gs, my_tid) != mine->member_count ||
@@ -490,6 +417,12 @@ void cmd_challenge_accept(GameServer *gs, ClientSession *cli, const char *from_t
     m->active = 1;
     m->team_a_id = from_tid;    /* Doi gui thach dau */
     m->team_b_id = my_tid;      /* Doi chap nhan */
+    static unsigned next_id;
+    m->id = ++next_id;
+    m->tick = -100;
+    m->next_step = now_ms() + BATTLE_STEP_MS;
+    spawn_team(gs, m, 0);
+    spawn_team(gs, m, 1);
     gs->match_count++;
 
     from->match_id = mid;
@@ -512,7 +445,6 @@ void cmd_challenge_accept(GameServer *gs, ClientSession *cli, const char *from_t
              mid, from->name, mine->name);
     notify_team(gs, from_tid, note);
     notify_team_except(gs, my_tid, u->username, note);
-    start_turn(gs, mid, 0);
 }
 
 void cmd_challenge_decline(GameServer *gs, ClientSession *cli, const char *from_team) {
@@ -594,7 +526,7 @@ void cmd_battle_status(GameServer *gs, ClientSession *cli, int for_ui) {
     }
 
     int mid = gs->teams[u->team_id].match_id;
-    const Match *m = &gs->matches[mid];
+    Match *m = &gs->matches[mid];
 
     char resp[BUFF_SIZE];
     size_t pos = 0;
@@ -603,9 +535,9 @@ void cmd_battle_status(GameServer *gs, ClientSession *cli, int for_ui) {
         append_fmt(resp, sizeof(resp) - 1, &pos, "200 BATTLE_STATUS");
         append_ui_team(gs, m->team_a_id, resp, sizeof(resp) - 1, &pos);
         append_ui_team(gs, m->team_b_id, resp, sizeof(resp) - 1, &pos);
-        long long remaining = m->turn_deadline - now_ms();
-        append_fmt(resp, sizeof(resp) - 1, &pos, " TURN %u %s %lld",
-                   m->turn_number, gs->users[m->turn_user].username, remaining > 0 ? remaining : 0);
+        Pilot *p = find_pilot(m, cli->user_idx);
+        p->streaming = 1;
+        append_fmt(resp, sizeof(resp) - 1, &pos, " ARENA %u %d", m->id, p->seq);
         resp[pos++] = '\n';
         resp[pos] = '\0';
         send_to_client(cli, resp);
@@ -614,8 +546,6 @@ void cmd_battle_status(GameServer *gs, ClientSession *cli, int for_ui) {
     append_fmt(resp, sizeof(resp) - 1, &pos, "200 BATTLE_STATUS | Tran #%d", mid);
     append_team_ships(gs, m->team_a_id, resp, sizeof(resp) - 1, &pos);
     append_team_ships(gs, m->team_b_id, resp, sizeof(resp) - 1, &pos);
-    append_fmt(resp, sizeof(resp) - 1, &pos, " | TURN %u %s",
-               m->turn_number, gs->users[m->turn_user].username);
     append_fmt(resp, sizeof(resp) - 1, &pos,
                " | Vu khi cua ban: Phao30mm %d (%d vien), PhaoLaze %d (%d lan ban), TenLua %d",
                u->ship.cannon30_cnt, u->ship.ammo30,
@@ -627,7 +557,7 @@ void cmd_battle_status(GameServer *gs, ClientSession *cli, int for_ui) {
 
 /* === ISSUE #10: CO CHE CHIEN DAU VU KHI - GIAP - HP & PHAN DINH THANG THUA === */
 
-typedef enum { WEAPON_NONE = 0, WEAPON_CANNON30, WEAPON_LASER, WEAPON_MISSILE } WeaponType;
+
 
 static WeaponType parse_weapon(const char *name) {
     if (!name) return WEAPON_NONE;
@@ -684,15 +614,6 @@ static int weapon_consume(Ship *s, WeaponType w, char *errmsg, size_t errsz) {
         default:
             snprintf(errmsg, errsz, "400 Vu khi khong hop le! Chon CANNON30 | LASER | MISSILE.\n");
             return 0;
-    }
-}
-
-static int weapon_remaining(const Ship *s, WeaponType w) {
-    switch (w) {
-        case WEAPON_CANNON30: return s->ammo30;
-        case WEAPON_LASER:    return s->laser_charges;
-        case WEAPON_MISSILE:  return s->missiles;
-        default:              return 0;
     }
 }
 
@@ -754,10 +675,6 @@ void cmd_attack(GameServer *gs, ClientSession *cli, const char *target_user, con
         return;
     }
     int mid = gs->teams[my_tid].match_id;
-    if (gs->matches[mid].turn_user != cli->user_idx) {
-        send_to_client(cli, "409 Wait for your turn.\n");
-        return;
-    }
     int opp_tid = match_opponent(gs, my_tid);
     if (!team_valid(gs, opp_tid) || !team_has_member(&gs->teams[opp_tid], target_user)) {
         snprintf(resp, sizeof(resp),
@@ -774,98 +691,246 @@ void cmd_attack(GameServer *gs, ClientSession *cli, const char *target_user, con
         return;
     }
 
-    /* Tinh toan tren ban sao, chi ghi nhan khi luu file thanh cong */
-    Ship my_ship = u->ship;
-    Ship tgt_ship = target->ship;
-    char err[160];
-    int dam = weapon_consume(&my_ship, w, err, sizeof(err));
-    if (dam <= 0) {
-        send_to_client(cli, err);
+    /* CLI compatibility: aim once at the current position. Shots can miss. */
+    Match *m = &gs->matches[mid];
+    Pilot *p = find_pilot(m, cli->user_idx);
+    Pilot *other = find_pilot(m, target_idx);
+    if (p->ready > m->tick || p->tap) {
+        send_to_client(cli, "409 Weapon cooling down or launch countdown active.\n");
         return;
     }
-    int absorbed = 0, hp_lost = 0;
-    apply_damage(&tgt_ship, dam, &absorbed, &hp_lost);
+    Ship check = u->ship;
+    if (!weapon_consume(&check, w, resp, sizeof(resp))) {
+        send_to_client(cli, resp);
+        return;
+    }
+    p->aim_x = (int)other->x;
+    p->aim_y = (int)other->y;
+    p->weapon = w;
+    p->tap = 1;
+    send_to_client(cli, "200 ATTACK queued.\n");
+}
 
-    Ship my_prev = u->ship;
-    Ship tgt_prev = target->ship;
-    u->ship = my_ship;
-    target->ship = tgt_ship;
+void cmd_input(GameServer *gs, ClientSession *cli, const char *line) {
+    User *u = require_logged_in(gs, cli);
+    if (!u) return;
+    if (!team_in_match(gs, u->team_id)) {
+        send_to_client(cli, "409 No active match.\n");
+        return;
+    }
+    if (u->ship.hp <= 0) {
+        send_to_client(cli, "403 Ship disabled.\n");
+        return;
+    }
+    Match *m = &gs->matches[gs->teams[u->team_id].match_id];
+    Pilot *p = find_pilot(m, cli->user_idx);
+    long v[8];
+    const char *cursor = line;
+    while (*cursor == ' ' || *cursor == '\t') ++cursor;
+    cursor += 5;
+    for (int i = 0; i < 8; i++) {
+        char *end;
+        if (*cursor != ' ' && *cursor != '\t') goto invalid;
+        v[i] = strtol(cursor, &end, 10);
+        if (end == cursor || v[i] < -1 || v[i] >= INT_MAX) goto invalid;
+        cursor = end;
+    }
+    if (*cursor || v[2] > 1 || v[3] > 1 || v[4] < 0 || v[4] > 1200 ||
+        v[5] < 0 || v[5] > 640 || v[6] < 1 || v[6] > 3 || v[7] < 0 || v[7] > 1) goto invalid;
+    if ((unsigned)v[0] != m->id || v[1] <= p->seq) {
+        send_to_client(cli, "409 Stale input.\n");
+        return;
+    }
+    p->seq = (int)v[1];
+    p->dx = (int)v[2];
+    p->dy = (int)v[3];
+    p->aim_x = (int)v[4];
+    p->aim_y = (int)v[5];
+    p->weapon = (WeaponType)v[6];
+    /* Preserve a quick click even if release arrives before the next tick. */
+    if (!p->trigger && v[7] && p->ready <= m->tick) p->tap = 1;
+    p->trigger = (int)v[7];
+    p->expires = m->tick + 15;
+    send_to_client(cli, "200 INPUT\n");
+    return;
+invalid:
+    send_to_client(cli, "400 INPUT match seq dx dy aimX aimY weapon fire\n");
+}
 
-    int destroyed = (tgt_ship.hp <= 0);
-    int enemy_alive = team_alive_count(gs, opp_tid);
+static double clamp(double n, double low, double high) {
+    return n < low ? low : n > high ? high : n;
+}
 
-    /* Chien thang bang cach ha toan bo doi phuong -> thuong coin cho moi thanh vien doi thang.
-     * Cong thuong cung luc voi ket qua phat ban de chi can 1 lan luu file (nguyen tu). */
-    int winner_uid[MAX_TEAM_MEMBERS];
-    int winner_prev_coins[MAX_TEAM_MEMBERS];
-    int winner_count = 0;
-    if (enemy_alive == 0) {
-        const Team *mine = &gs->teams[my_tid];
-        for (int i = 0; i < mine->member_count && winner_count < MAX_TEAM_MEMBERS; ++i) {
-            int uid = auth_find_user(gs, mine->members[i]);
-            if (uid < 0) continue;
-            User *m = &gs->users[uid];
-            winner_uid[winner_count] = uid;
-            winner_prev_coins[winner_count] = m->coins;
-            winner_count++;
-            m->coins = (m->coins > INT_MAX - REWARD_BATTLE_WIN) ? INT_MAX : m->coins + REWARD_BATTLE_WIN;
+static int fire(Match *m, int index, Ship *ship) {
+    Pilot *p = &m->pilots[index];
+    double dx = p->aim_x - p->x, dy = p->aim_y - p->y;
+    double distance = sqrt(dx * dx + dy * dy);
+    if (distance < 1 || m->shot_count == MAX_SHOTS || m->tick < p->ready) return 0;
+    char error[160];
+    int damage = weapon_consume(ship, p->weapon, error, sizeof(error));
+    if (!damage) return 0;
+    /* Velocity in pixels per tick. Additional laser mounts share the power pool. */
+    static const int speed[] = {0, 20, 36, 13};
+    int delay = 6;
+    if (p->weapon == WEAPON_LASER) delay = 22 - 4 * (int)clamp(ship->laser_cnt - 1, 0, 2);
+    if (p->weapon == WEAPON_MISSILE) delay = 55;
+    p->ready = m->tick + delay;
+    double scale = speed[p->weapon] / distance;
+    m->shots[m->shot_count++] = (Shot){index, damage, p->weapon, p->x, p->y, dx * scale, dy * scale};
+    return 1;
+}
+
+/* Find the first opposing hull crossed by the entire swept segment. */
+static int collision(const GameServer *gs, const Match *m, const Shot *shot) {
+    double best = 2;
+    int victim = -1;
+    double length2 = shot->vx * shot->vx + shot->vy * shot->vy;
+    double radius = shot->weapon == WEAPON_MISSILE ? 31 : 26;
+    for (int i = 0; i < m->pilot_count; i++) {
+        const Pilot *p = &m->pilots[i];
+        if (p->side == m->pilots[shot->owner].side || gs->users[p->uid].ship.hp <= 0) continue;
+        double dx = p->x - shot->x, dy = p->y - shot->y;
+        double dot = dx * shot->vx + dy * shot->vy;
+        double disc = dot * dot - length2 * (dx * dx + dy * dy - radius * radius);
+        if (disc < 0) continue;
+        double start = (dot - sqrt(disc)) / length2;
+        if (start > 1 || (dot + sqrt(disc)) < 0) continue;
+        if (start < best) {
+            best = start;
+            victim = i;
         }
     }
+    return victim;
+}
 
-    if (!auth_save_accounts(gs)) {
-        u->ship = my_prev;
-        target->ship = tgt_prev;
-        for (int i = 0; i < winner_count; ++i) gs->users[winner_uid[i]].coins = winner_prev_coins[i];
-        send_to_client(cli, "500 Khong the luu ket qua tran dau. Vui long thu lai.\n");
+static void broadcast_frame(GameServer *gs, Match *m) {
+    char line[MAX_RESPONSE_LEN];
+    size_t len = 0;
+    append_fmt(line, sizeof(line), &len, "210 FRAME %u %d", m->id, m->tick);
+    for (int i = 0; i < m->pilot_count; ++i) {
+        Pilot *p = &m->pilots[i];
+        Ship *s = &gs->users[p->uid].ship;
+        append_fmt(line, sizeof(line), &len, " %d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d",
+                   (int)p->x, (int)p->y, p->dx, p->dy, p->aim_x, p->aim_y, s->hp, s->armor,
+                   s->ammo30, s->laser_cnt ? s->laser_charges : 0, s->missiles, p->seq, p->ready);
+    }
+    append_fmt(line, sizeof(line), &len, " |");
+    for (int i = 0; i < m->shot_count; ++i) {
+        Shot *s = &m->shots[i];
+        append_fmt(line, sizeof(line), &len, " %d,%d,%d,%d,%d,%d", s->owner, s->weapon,
+                   (int)s->x, (int)s->y, (int)(10*s->vx), (int)(10*s->vy));
+    }
+    append_fmt(line, sizeof(line), &len, "\n");
+    for (int i = 0; i < m->pilot_count; ++i)
+        if (m->pilots[i].streaming) notify_user(gs, gs->users[m->pilots[i].uid].username, line);
+}
+
+static void simulate(GameServer *gs, int mid) {
+    Match *m = &gs->matches[mid];
+    if (++m->tick < 0) {
+        if (m->tick % 2 == 0) broadcast_frame(gs, m);
         return;
     }
-
-    /* Phan hoi cho nguoi ban */
-    size_t pos = 0;
-    resp[0] = '\0';
-    append_fmt(resp, sizeof(resp) - 1, &pos,
-               "200 ATTACK | Ban ban '%s' bang %s (Dam %d): giap hap thu %d, HP -%d -> "
-               "HP %d/%d, Armor %d | %s con lai: %d",
-               target->username, weapon_name(w), dam, absorbed, hp_lost,
-               tgt_ship.hp, SHIP_MAX_HP, tgt_ship.armor,
-               weapon_name(w), weapon_remaining(&my_ship, w));
-    if (destroyed) {
-        append_fmt(resp, sizeof(resp) - 1, &pos, " | Phi thuyen '%s' DA BI HA!", target->username);
+    Ship before[MAX_PILOTS];
+    int coins[MAX_PILOTS], changed = 0;
+    for (int i = 0; i < m->pilot_count; ++i) {
+        Pilot *p = &m->pilots[i];
+        User *u = &gs->users[p->uid];
+        before[i] = u->ship;
+        coins[i] = u->coins;
+        if (u->ship.hp <= 0) continue;
+        if (m->tick > p->expires) p->dx = p->dy = p->trigger = 0;
+        double speed = p->dx && p->dy ? 6.0 / sqrt(2) : 6.0;
+        p->x = clamp(p->x + speed*p->dx, 36 + 600*p->side, 564 + 600*p->side);
+        p->y = clamp(p->y + speed*p->dy, 48, 592);
+        if (p->trigger || p->tap) changed |= fire(m, i, &u->ship);
+        p->tap = 0;
     }
-    if (enemy_alive == 0) {
-        append_fmt(resp, sizeof(resp) - 1, &pos,
-                   " | TRAN DAU KET THUC: Doi ban CHIEN THANG! Thuong +%d coin (So du: %d)",
-                   REWARD_BATTLE_WIN, u->coins);
+
+    char hits[MAX_SHOTS][320];
+    int hit_count = 0, kept = 0;
+    for (int i = 0; i < m->shot_count; ++i) {
+        Shot shot = m->shots[i];
+        int index = collision(gs, m, &shot);
+        if (index < 0) {
+            shot.x += shot.vx;
+            shot.y += shot.vy;
+            if (shot.x >= 0 && shot.x <= 1200 && shot.y >= 0 && shot.y <= 640)
+                m->shots[kept++] = shot;
+            continue;
+        }
+        const User *attacker = &gs->users[m->pilots[shot.owner].uid];
+        User *target = &gs->users[m->pilots[index].uid];
+        int armor, hp;
+        apply_damage(&target->ship, shot.damage, &armor, &hp);
+        snprintf(hits[hit_count++], sizeof(hits[0]),
+                 "210 BATTLE_HIT | %s %s %s %d %d %d\n", attacker->username, target->username,
+                 weapon_name(shot.weapon), armor, hp, target->ship.hp);
+        changed = 1;
     }
-    resp[pos++] = '\n';
-    resp[pos] = '\0';
-    send_to_client(cli, resp);
+    m->shot_count = kept;
+    int hp[2] = {0}, online[2] = {0}, armed = 0;
+    for (int i = 0; i < m->pilot_count; ++i) {
+        Pilot *p = &m->pilots[i];
+        Ship *s = &gs->users[p->uid].ship;
+        if (s->hp <= 0) continue;
+        hp[p->side] += s->hp;
+        if (!user_is_online(gs, p->uid)) continue;
+        online[p->side]++;
+        if ((s->cannon30_cnt && s->ammo30) || (s->laser_cnt && s->laser_charges) || s->missiles)
+            armed = 1;
+    }
+    int eliminated = !hp[0] || !hp[1];
+    int forfeit = !eliminated && (!online[0] || !online[1]);
+    int finished = eliminated || forfeit || (!armed && !kept);
+    int winner = hp[0] == hp[1] ? -1 : hp[1] > hp[0];
+    if (forfeit) winner = online[0] ? 0 : online[1] ? 1 : -1;
+    int reward = eliminated && winner >= 0;
+    if (reward) {
+        for (int i = 0; i < m->pilot_count; ++i) {
+            Pilot *p = &m->pilots[i];
+            if (p->side != winner) continue;
+            User *u = &gs->users[p->uid];
+            u->coins = coins[i] > INT_MAX - REWARD_BATTLE_WIN ? INT_MAX : coins[i] + REWARD_BATTLE_WIN;
+        }
+    }
+    /* Commit all ammo, damage and rewards for this tick before advertising hits. */
+    if (changed && !auth_save_accounts(gs)) {
+        for (int i = 0; i < m->pilot_count; ++i) {
+            User *u = &gs->users[m->pilots[i].uid];
+            u->ship = before[i];
+            u->coins = coins[i];
+        }
+        match_finish(gs, mid, "210 BATTLE_END | Save failed. Match cancelled.\n");
+        return;
+    }
+    for (int i = 0; i < hit_count; i++) {
+        notify_team(gs, m->team_a_id, hits[i]);
+        notify_team(gs, m->team_b_id, hits[i]);
+    }
+    if (finished || m->tick % 2 == 0) broadcast_frame(gs, m);
+    if (!finished) return;
+    char line[320], verdict[96] = "DRAW";
+    const char *reason = eliminated ? "ELIMINATION" : forfeit ? "bo cuoc" : "AMMO";
+    if (winner >= 0)
+        snprintf(verdict, sizeof(verdict), "Doi '%s' CHIEN THANG!",
+                 gs->teams[winner ? m->team_b_id : m->team_a_id].name);
+    snprintf(line, sizeof(line), "210 BATTLE_END | Tran #%d %s HP %d-%d | %s%s\n",
+             mid, reason, hp[0], hp[1], verdict, reward ? " +1000 coin" : "");
+    match_finish(gs, mid, line);
+}
 
-    /* Thong bao 210 cho tat ca thanh vien 2 doi (tru nguoi ban da nhan phan hoi 200) */
-    char note[512];
-    snprintf(note, sizeof(note),
-             "210 BATTLE_HIT | Tran #%d: '%s' (Doi '%s') ban '%s' (Doi '%s') bang %s: Dam %d, "
-             "giap hap thu %d, HP -%d -> HP %d/%d, Armor %d%s\n",
-             mid, u->username, gs->teams[my_tid].name,
-             target->username, gs->teams[opp_tid].name, weapon_name(w), dam,
-             absorbed, hp_lost, tgt_ship.hp, SHIP_MAX_HP, tgt_ship.armor,
-             destroyed ? " | DA BI HA!" : "");
-    notify_team_except(gs, my_tid, u->username, note);
-    notify_team(gs, opp_tid, note);
-
-    printf("[BATTLE] Tran #%d: %s -> %s (%s) Dam %d, Armor -%d, HP -%d => HP %d\n",
-           mid, u->username, target->username, weapon_name(w), dam, absorbed, hp_lost, tgt_ship.hp);
-    fflush(stdout);
-
-    if (enemy_alive == 0) {
-        char announce[320];
-        snprintf(announce, sizeof(announce),
-                 "210 BATTLE_END | Tran #%d ket thuc: Doi '%s' CHIEN THANG! "
-                 "Toan bo phi thuyen doi '%s' da bi ha. Moi thanh vien doi thang +%d coin.\n",
-                 mid, gs->teams[my_tid].name, gs->teams[opp_tid].name, REWARD_BATTLE_WIN);
-        match_finish(gs, mid, announce);
-    } else {
-        start_turn(gs, mid, 1 - gs->matches[mid].turn_side);
+void battle_tick(GameServer *gs) {
+    if (!gs->match_count) return;
+    long long now = now_ms();
+    for (int i = 0; i < MAX_MATCHES; ++i) {
+        Match *m = &gs->matches[i];
+        if (!m->active) continue;
+        if (m->next_step < now - 100) m->next_step = now - 100;
+        while (m->active && m->next_step <= now) {
+            m->next_step += BATTLE_STEP_MS;
+            simulate(gs, i);
+        }
     }
 }
 

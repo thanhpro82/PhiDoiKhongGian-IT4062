@@ -28,18 +28,20 @@
 #define SHIP_MAX_ARMOR_LAYERS   2   /* Toi da 2 lop giap */
 
 /* Sat thuong vu khi */
-#define DAM_CANNON30            200
-#define DAM_LASER               400
-#define DAM_MISSILE             950
-#define BATTLE_TURN_MS          12000
+#define DAM_CANNON30            10
+#define DAM_LASER               100
+#define DAM_MISSILE             800
+#define BATTLE_STEP_MS          20
+#define MAX_PILOTS              (2 * MAX_TEAM_MEMBERS)
+#define MAX_SHOTS               128
 
 /* Gia mua trang bi & sua chua (coin) */
 #define COST_AMMO30_BOX         100     /* 100 coin / thung 50 vien */
 #define AMMO30_PER_BOX          50
-#define COST_LASER_CANNON       900     /* 900 coin / 1 khau laze */
+#define COST_LASER_CANNON       1000    /* 1000 coin / 1 khau laze */
 #define COST_LASER_POWER        100     /* 100 coin / 1 bo nguon (10 lan ban) */
 #define LASER_SHOTS_PER_POWER   10
-#define COST_MISSILE            1500    /* 1500 coin / 1 qua ten lua */
+#define COST_MISSILE            2000    /* 2000 coin / 1 qua ten lua */
 #define COST_ARMOR_BASIC        1000    /* 1000 coin / giap co ban (+500 Armor) */
 #define ARMOR_BASIC_VAL         500
 #define COST_ARMOR_REINFORCED   2000    /* 2000 coin / giap tang cuong (+1500 Armor) */
@@ -47,7 +49,7 @@
 #define COST_REPAIR_PER_HP      1       /* 1 coin / 1 diem HP */
 
 /* Phan thuong ruong kho bau (coin) */
-#define REWARD_CHEST_BRONZE     150
+#define REWARD_CHEST_BRONZE     100
 #define REWARD_CHEST_SILVER     500
 #define REWARD_CHEST_GOLD       2000
 

@@ -7,6 +7,7 @@ import shutil
 import socket
 import subprocess
 import tempfile
+import time
 
 from test_economy import ROOT, connect
 from test_team import SERVER_BIN
@@ -106,24 +107,29 @@ def run():
                         assert "Comets Orion 1 0 0 0 1" in a.send("TEAM_LIST UI", 200)
                         b.send("CHALLENGE_ACCEPT Stars", 200)
                         assert a.read_event()["message"].startswith("BATTLE_START |")
-                        assert a.send("BATTLE_STATUS UI", 200).startswith(
-                            "200 BATTLE_STATUS Stars 1 Nova 1000 0 Comets 1 Orion 1000 0 TURN 1 Nova "
-                        )
-                        a.send("ATTACK Orion CANNON30", 200)
-                        assert b.event_matching("BATTLE_HIT |").startswith("BATTLE_HIT |")
-                        assert "Orion 800 0" in b.send("BATTLE_STATUS UI", 200)
-                        a.send("ATTACK Orion CANNON30", 409)
-                        assert "TURN 2 Orion" in b.send("BATTLE_STATUS UI", 200)
-                        b.send("BATTLE_PASS", 200)
-                        assert "BATTLE_PASS 2 Orion" in a.event_matching("BATTLE_PASS")
-                        assert "TURN 3 Nova" in a.send("BATTLE_STATUS UI", 200)
-                        # No command is sent during the timeout. The poll loop must
-                        # advance the turn by itself and notify the waiting browser.
-                        b.stream.sock.settimeout(15)
-                        assert "BATTLE_TIMEOUT 3 Nova" in b.event_matching("BATTLE_TIMEOUT")
-                        assert "BATTLE_TURN 4 Comets Orion" in b.event_matching("BATTLE_TURN 4")
-                        assert "TURN 4 Orion" in b.send("BATTLE_STATUS UI", 200)
-                        a.send("BATTLE_PASS", 409)
+                        status = a.send("BATTLE_STATUS UI", 200)
+                        assert "Stars 1 Nova 1000 0 Comets 1 Orion 1000 0 ARENA" in status
+                        match = status.split()[-2]
+                        b.send("BATTLE_STATUS UI", 200)
+                        while int(a.event_matching("FRAME ").split()[2]) < 0:
+                            pass
+                        a.send(f"INPUT {match} 1 0 0 1050 320 1 1", 200)
+                        a.send(f"INPUT {match} 2 0 0 1050 320 1 0", 200)
+                        assert "Nova Orion CANNON30 0 10 990" in b.event_matching("BATTLE_HIT |")
+                        assert "Orion 990 0" in b.send("BATTLE_STATUS UI", 200)
+                        a.send(f"INPUT {match} 1 0 0 1050 320 1 1", 409)
+                        a.send(f"INPUT {match} 3 5 0 1050 320 1 1", 400)
+                        # Both pilots fly toward the divider. Neither can cross.
+                        for seq in range(3, 21):
+                            a.send(f"INPUT {match} {seq} 1 0 1050 320 1 0", 200)
+                            b.send(f"INPUT {match} {seq} -1 0 150 320 1 0", 200)
+                            time.sleep(.1)
+                        while True:
+                            frame = a.event_matching("FRAME ").split()
+                            left, right = [list(map(int, state.split(","))) for state in frame[3:5]]
+                            if min(left[11], right[11]) >= 20:
+                                assert (left[0], right[0]) == (564, 636)
+                                break
                         b.send("BATTLE_SURRENDER", 200)
                         assert "'Stars' CHIEN THANG!" in a.event_matching("BATTLE_END")
                         assert "'Stars' CHIEN THANG!" in b.event_matching("BATTLE_END")

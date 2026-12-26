@@ -182,7 +182,7 @@ Giới hạn hệ thống: 128 kết nối đồng thời, 256 tài khoản, 64 
 | Đội chơi | `TEAM_CREATE`, `TEAM_LIST`, `TEAM_INFO`, `TEAM_INVITE`, `TEAM_ACCEPT_INVITE`, `TEAM_REQUEST`, `TEAM_APPROVE`, `TEAM_KICK`, `TEAM_LEAVE` |
 | Rương | `CHEST_OPEN <BRONZE\|SILVER\|GOLD>` → `200 QUESTION\|tier\|reward\|câu hỏi`; `CHEST_ANSWER <đáp án>` |
 | Cửa hàng | `SHOP_BUY <AMMO30\|LASER\|POWER\|MISSILE\|ARMOR_BASIC\|ARMOR_REINFORCED>`, `SHIP_REPAIR <hp>` |
-| Chiến đấu | `CHALLENGE_SEND`, `CHALLENGE_ACCEPT`, `CHALLENGE_DECLINE`, `BATTLE_STATUS`, `ATTACK <user> <CANNON30\|LASER\|MISSILE>`, `BATTLE_SURRENDER` |
+| Chiến đấu | `CHALLENGE_SEND`, `CHALLENGE_ACCEPT`, `CHALLENGE_DECLINE`, `BATTLE_STATUS`, `INPUT`, `ATTACK <user> <CANNON30\|LASER\|MISSILE>`, `BATTLE_SURRENDER` |
 
 ### 4.3. Luồng thách đấu – chiến đấu
 
@@ -202,13 +202,17 @@ sequenceDiagram
     S-->>LB: 200 Da chap nhan thach dau! Tran #0 ...
     S--)LA: 210 BATTLE_START | Tran #0: Doi 'Alpha' vs Doi 'Bravo'
     S--)MB: 210 BATTLE_START | ...
-    loop Đến khi một đội bị hạ toàn bộ / bỏ cuộc / đầu hàng
-        LA->>S: ATTACK pilot4 MISSILE
-        S-->>LA: 200 ATTACK | ... giap hap thu a, HP -h -> HP x/1000 ...
-        S--)LB: 210 BATTLE_HIT | Tran #0: 'pilot1' ban 'pilot4' ...
-        S--)MB: 210 BATTLE_HIT | ...
+    loop Khi trận đang diễn ra
+        LA->>S: INPUT id seq dx dy aimX aimY weapon fire
+        S-->>LA: 200 INPUT
+        S--)LA: 210 FRAME ...
+        S--)LB: 210 FRAME ...
+        opt Có va chạm
+            S--)LA: 210 BATTLE_HIT | pilot1 pilot4 MISSILE 500 300 700
+            S--)LB: 210 BATTLE_HIT | ...
+            S--)MB: 210 BATTLE_HIT | ...
+        end
     end
-    S-->>LA: 200 ATTACK | ... TRAN DAU KET THUC: Doi ban CHIEN THANG! Thuong +1000 coin
     S--)LA: 210 BATTLE_END | ... Doi 'Alpha' CHIEN THANG! ... +1000 coin.
     S--)LB: 210 BATTLE_END | ...
     S--)MB: 210 BATTLE_END | ...
@@ -224,6 +228,7 @@ stateDiagram-v2
     ChoDuyet --> TrongTran: CHALLENGE_ACCEPT (cả 2 còn tàu sống, đội gửi còn người online)
     TrongTran --> RanhRoi: hạ toàn bộ tàu đối phương (thưởng +1000/người)
     TrongTran --> RanhRoi: cả đội rời mạng → bỏ cuộc
+    TrongTran --> RanhRoi: Hết đạn, so tổng HP
     TrongTran --> RanhRoi: BATTLE_SURRENDER (đầu hàng)
     TrongTran --> RanhRoi: cả 2 đội đều rời mạng → hủy trận
 ```
@@ -243,8 +248,8 @@ Trong trạng thái **Trong trận**, đội bị khóa: không được rời �
 | Phi thuyền khởi đầu | HP 1000/1000, Armor 0, 1 pháo 30mm + 50 viên |
 | Giới hạn | ≤ 4 khẩu pháo (30mm + laze), ≤ 4 tên lửa, ≤ 2 lớp giáp |
 | Sát thương | `CANNON30` = 10, `LASER` = 100, `MISSILE` = 800 |
-| Cửa hàng | Đạn 30mm 100c/50 viên · Pháo laze 900c · Nguồn laze 100c/10 lần bắn · Tên lửa 1500c · Giáp cơ bản 1000c (+500) · Giáp tăng cường 2000c (+1500) · Sửa tàu 1c/HP |
-| Rương | Đồng +150c · Bạc +500c · Vàng +2000c |
+| Cửa hàng | Đạn 30mm 100c/50 viên · Pháo laze 1000c · Nguồn laze 100c/10 lần bắn · Tên lửa 2000c · Giáp cơ bản 1000c (+500) · Giáp tăng cường 2000c (+1500) · Sửa tàu 1c/HP |
+| Rương | Đồng +100c · Bạc +500c · Vàng +2000c |
 
 ### 5.2. Các luật nhóm chốt
 
@@ -257,11 +262,12 @@ Trong trạng thái **Trong trận**, đội bị khóa: không được rời �
 | L5 | **Một câu hỏi mở tại một thời điểm**: phải `CHEST_ANSWER` trước khi mở rương khác (`409`). Trả lời sai mất rương. | Chống "đổi câu hỏi" liên tục để chọn câu dễ; mỗi rương là một lần thử. |
 | L6 | **Thưởng chiến thắng +1000 coin cho mỗi thành viên** đội thắng khi **hạ toàn bộ** tàu đối phương. | Tạo động lực thách đấu và khép kín vòng kinh tế *rương → trang bị → chiến đấu → thưởng → trang bị*. 1000c bù được khoảng một lần sửa tàu đầy, nên thắng là có lời nhưng thua vẫn có thể gỡ lại. Thưởng cho cả đội (kể cả tàu đã bị hạ) để khuyến khích chơi đồng đội. |
 | L7 | **Thắng do đối phương bỏ cuộc / đầu hàng không có thưởng.** | Chống "cày coin" bằng đội ảo: nếu đầu hàng cũng được thưởng, một người dùng 2 tài khoản có thể thách đấu rồi đầu hàng liên tục để in tiền. Với L7, muốn nhận thưởng phải thực sự bắn hạ đối phương (tốn đạn), còn bên bị hạ phải sửa tàu (≈1000c) mới đấu tiếp được, nên tổng tài sản của hai tài khoản thông đồng **giảm** sau mỗi vòng. |
-| L8 | **Đầu hàng (`BATTLE_SURRENDER`)**, chỉ Đội trưởng. | Lối thoát khi trận vô vọng hoặc **cả hai đội cùng hết đạn và hết coin** (nếu không, trận bị kẹt vĩnh viễn). Chỉ Đội trưởng để một thành viên không thể tự ý làm cả đội thua. |
+| L8 | **Đầu hàng (`BATTLE_SURRENDER`)**, chỉ Đội trưởng. | Lối thoát khi đội muốn kết thúc sớm. Chỉ Đội trưởng để một thành viên không thể tự ý làm cả đội thua. |
 | L9 | **Bỏ cuộc khi cả đội rời mạng**; nếu cả 2 đội đều rời mạng thì hủy trận. | Không để trận "treo" khiến đội còn lại bị khóa mãi. Một vài thành viên rời mạng thì trận vẫn tiếp tục (tàu offline vẫn có thể bị bắn), tránh lạm dụng việc ngắt mạng để né đòn. |
 | L10 | **Chuyển quyền Đội trưởng** cho thành viên đang online khi Đội trưởng rời đội / rời mạng; người đăng nhập lại sẽ nhận quyền nếu Đội trưởng đang offline. | Đội không bị "tê liệt" (không ai có quyền thách đấu, đầu hàng) chỉ vì Đội trưởng mất mạng. |
 | L11 | Mỗi đội chỉ có **1 lời thách đấu chờ duyệt**; lời mời tự hủy khi đội gửi vào trận khác hoặc giải tán (kể cả khi có đội mới trùng tên). | Đơn giản, dễ hiểu; tránh "chiếm" lời mời của đội đã giải tán bằng cách tạo đội trùng tên. |
-| L12 | Thách đấu yêu cầu **cả hai đội còn ít nhất 1 tàu HP > 0** và đội gửi còn **ít nhất 1 người online** lúc chấp nhận. | Không bắt đầu trận đã có kết quả sẵn hoặc trận với đội vắng mặt. |
+| L12 | Chỉ đấu 1v1, 2v2, 3v3. Mọi thành viên phải trực tuyến và còn HP khi vào trận. | Hai đội có cùng số tàu tham chiến. |
+| L13 | Hết đạn cả hai bên thì so tổng HP sau khi mọi đường đạn đã kết thúc. Bằng HP thì hòa. | Mỗi tàu mới chỉ có thể gây tối đa 500 sát thương với 50 viên. |
 
 ### 5.3. Ví dụ tính sát thương
 
@@ -287,7 +293,7 @@ Tàu `b1` có HP 1000, Armor 500:
 - **Dòng quá dài**: nếu bộ đệm đầy mà chưa gặp `\n`, server trả `400 Dong lenh qua dai!` **một lần** và chuyển sang chế độ `discarding`, bỏ toàn bộ phần còn lại cho đến `\n`. Nhờ vậy phần đuôi của dòng dài không bị hiểu nhầm thành một lệnh mới (lỗi kinh điển "command injection by truncation").
 - **Byte `NUL`** trong dòng → `400`, tránh việc hàm chuỗi C cắt ngắn lệnh một cách âm thầm.
 - **Điều phối**: `sscanf("%31s %63s %63s")` tách tên lệnh và tối đa 2 tham số, sau đó so sánh không phân biệt hoa/thường và gọi hàm `cmd_*` của module tương ứng. Riêng `CHEST_ANSWER` lấy toàn bộ phần sau lệnh (đáp án có thể chứa khoảng trắng).
-- **Gửi có giới hạn thời gian** (`send_to_client`): socket non-blocking; nếu bộ đệm gửi của kernel đầy, server chờ `POLLOUT` nhưng **tổng thời gian chờ cho một client trong một vòng `poll()` không quá 500 ms**. Quá ngân sách → phiên bị đánh dấu `closing` và ngắt. Vì vậy một client cố tình không đọc không thể làm treo server hay làm chậm người chơi khác quá 500 ms mỗi vòng.
+- **Gửi không chặn**. Mỗi phiên có hàng đợi 32 KiB. Nếu socket chưa gửi được, server xử lý tiếp khi có `POLLOUT`. Hàng đợi tràn thì đóng phiên chậm.
 - **TCP keepalive** (30 s nhàn rỗi, thăm dò mỗi 5 s) để phát hiện kết nối "chết" khi mất mạng mà không có gói FIN/RST.
 - **`drop_client`**: đóng socket, gỡ đăng nhập, gọi `team_on_player_offline` (chuyển quyền Đội trưởng) và `battle_on_player_offline` (xử bỏ cuộc nếu cả đội đã rời mạng), rồi thu gọn mảng.
 
@@ -295,7 +301,7 @@ Tàu `b1` có HP 1000, Armor 500:
 
 - `REGISTER` kiểm tra username `[A-Za-z0-9_.-]{1,31}` và mật khẩu in được, không khoảng trắng, 1–31 ký tự. Nếu cho phép khoảng trắng hay ký tự điều khiển, file `accounts.txt` (phân cách bằng khoảng trắng) sẽ bị hỏng định dạng.
 - `LOGIN` từ chối đăng nhập khi phiên đã đăng nhập, hoặc khi tài khoản đang hoạt động ở phiên khác (`409`).
-- **Ghi file nguyên tử**: `auth_save_accounts` ghi toàn bộ vào `accounts.txt.tmp` rồi `rename` đè file cũ, nên file không bao giờ ở trạng thái ghi dở. Mọi lệnh thay đổi dữ liệu (`CHEST_ANSWER`, `SHOP_BUY`, `SHIP_REPAIR`, `ATTACK`) **áp thay đổi → lưu → nếu lưu lỗi thì hoàn tác trong RAM và trả `500`**, nên RAM và file luôn khớp nhau.
+- **Ghi file nguyên tử**: `auth_save_accounts` ghi toàn bộ vào `accounts.txt.tmp` rồi `rename` đè file cũ, nên file không bao giờ ở trạng thái ghi dở. Mọi lệnh thay đổi dữ liệu (`CHEST_ANSWER`, `SHOP_BUY`, `SHIP_REPAIR`) **áp thay đổi → lưu → nếu lưu lỗi thì hoàn tác trong RAM và trả `500`**, nên RAM và file luôn khớp nhau.
 
 ### 6.3. `team.c` – đội chơi
 
@@ -321,23 +327,12 @@ Tàu `b1` có HP 1000, Armor 500:
 
 **Thách đấu.** `CHALLENGE_SEND` lưu tên đội gửi vào `pending_challenger` của đội nhận (mỗi đội tối đa 1 lời mời), sau đó đẩy `210 CHALLENGE` tới cả đội nhận. `CHALLENGE_ACCEPT` kiểm tra lại toàn bộ điều kiện (đội gửi còn tồn tại, rảnh, còn tàu sống, còn người online), cấp một slot `Match`, gán `match_id` cho cả hai đội, xóa mọi lời mời liên quan và đẩy `210 BATTLE_START`. Lời mời "cũ" (đội gửi đã vào trận khác hoặc giải tán) được tự động dọn khi gặp (`challenge_drop_if_stale`).
 
-**Xử lý một phát bắn (`cmd_attack`)**, theo thứ tự kiểm tra:
+**Đấu trường thời gian thực**
 
-1. Đã đăng nhập (`401`); cú pháp và tên vũ khí hợp lệ (`400`).
-2. Có đội (`404`), đội đang trong trận (`409`), tàu mình còn HP (`403`).
-3. Mục tiêu tồn tại (`404`), không cùng đội (`400`), thuộc đội đối phương trong cùng trận (`404`), còn HP (`409`).
-4. Tính toán trên **bản sao** của hai con tàu: trừ đạn (`weapon_consume`, thiếu đạn / pháo → `403`), áp sát thương (`apply_damage`):
-
-   ```c
-   a = min(dam, armor);  armor -= a;  if (armor == 0) armor_layers = 0;
-   h = min(dam - a, hp); hp    -= h;
-   ```
-
-5. Ghi bản sao vào trạng thái thật. Nếu đây là phát hạ tàu cuối cùng của đối phương, cộng ngay `+REWARD_BATTLE_WIN` cho mọi thành viên đội thắng (chống tràn). Sau đó **lưu file một lần**; lỗi thì hoàn tác cả tàu lẫn coin và trả `500`.
-6. Phản hồi `200 ATTACK | ...` cho người bắn và `210 BATTLE_HIT` cho mọi người còn lại của hai đội.
-7. Nếu đối phương không còn tàu sống: `210 BATTLE_END` cho cả hai đội và `match_finish` giải phóng trận (`match_id = -1`).
-
-**Kết thúc trận** có 4 đường: hạ toàn bộ (có thưởng), cả đội rời mạng (bỏ cuộc), `BATTLE_SURRENDER` (đầu hàng), cả hai đội rời mạng (hủy). Cả 4 đều đi qua một hàm duy nhất `match_finish`, nên việc giải phóng tài nguyên nhất quán.
+- Máy chủ chạy một bước mô phỏng mỗi 20 ms và gửi `210 FRAME` mỗi 40 ms cho phiên đã gọi `BATTLE_STATUS UI`. Trình duyệt dự đoán chuyển động, hiệu chỉnh theo số thứ tự `INPUT` và vẽ đạn giữa hai lần cập nhật.
+- Tàu di chuyển trong nửa bản đồ của mình. Máy chủ kiểm tra thời gian hồi, trừ đạn khi bắn, rồi kiểm tra đoạn đường đạn đi được trong mỗi bước với các tàu đối phương. Mỗi điểm giáp hấp thụ một điểm sát thương, phần dư trừ HP.
+- Mỗi bước có thay đổi đạn, giáp, HP hoặc thưởng được lưu một lần trước khi báo trúng đích cho cả hai đội. Nếu ghi lỗi, máy chủ khôi phục trạng thái đầu bước và hủy trận.
+- `match_finish` mở khóa hai đội sau khi hạ toàn bộ tàu, phân định bằng HP, bỏ cuộc, đầu hàng hoặc hủy trận. Nếu cả hai bên cùng bị hạ trong một bước thì hòa.
 
 ### 6.7. `src/client/main.c` – client CLI
 
@@ -355,7 +350,7 @@ Sau khi các module hoàn thành, nhóm chạy các đợt rà soát chéo (revi
 
 | # | Vấn đề phát hiện | Hậu quả nếu không sửa | Cách khắc phục |
 |---|---|---|---|
-| 1 | Client không đọc dữ liệu làm `send()` bị chặn | Toàn bộ server treo vì chạy đơn luồng | Socket non-blocking + ngân sách chờ 500 ms/vòng, quá hạn thì ngắt client đó |
+| 1 | Client không đọc dữ liệu làm `send()` bị chặn | Toàn bộ server treo vì chạy đơn luồng | Hàng đợi gửi 32 KiB mỗi phiên, ngắt phiên khi tràn |
 | 2 | Dòng lệnh > bộ đệm bị cắt, phần đuôi thành lệnh mới | Thực thi lệnh ngoài ý muốn | Chế độ `discarding`: bỏ cả dòng, báo `400` một lần |
 | 3 | Byte `NUL` giữa dòng | Lệnh bị cắt âm thầm | Từ chối với `400` |
 | 4 | Mất mạng không có FIN/RST | Phiên "ma" giữ tài khoản, giữ trận | TCP keepalive |
@@ -452,7 +447,6 @@ Bảng menu client:
 | Đội & trận chỉ nằm trong RAM: server khởi động lại thì mất | Lưu đội vào file riêng; trận đang diễn ra có thể hủy an toàn khi khởi động |
 | Mỗi thay đổi ghi lại **toàn bộ** `accounts.txt` (O(số tài khoản)) | Phù hợp quy mô 256 tài khoản; quy mô lớn hơn nên dùng CSDL nhúng (SQLite) |
 | Rương không có thời gian hồi; ngân hàng chỉ 25 câu nên người chơi có thể học thuộc | Thêm thời gian hồi theo cấp rương, giới hạn số rương / giờ, mở rộng ngân hàng câu hỏi |
-| Trận đấu tự do bắn (không theo lượt) nên ai thao tác nhanh có lợi | Có thể thêm chế độ theo lượt hoặc giới hạn tốc độ bắn (cooldown theo vũ khí) |
 | Trên Windows, thông báo đẩy chỉ hiện khi người chơi thao tác (console không `poll` được) | Dùng luồng riêng đọc socket hoặc `WaitForMultipleObjects` trên console handle |
 | Client chỉ có giao diện dòng lệnh | Giao diện đồ họa / web dùng lại nguyên giao thức hiện tại |
 

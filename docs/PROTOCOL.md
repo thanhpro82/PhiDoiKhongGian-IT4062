@@ -51,16 +51,16 @@ Giao thức chạy trên **TCP**, định dạng dòng văn bản kết thúc b�
 ### 2.3. Rương kho báu & Câu hỏi (Chest / Quiz)
 - `CHEST_OPEN <BRONZE|SILVER|GOLD>` — Mở rương tương ứng, Server trả về câu hỏi:
   `200 QUESTION|<tier>|<reward>|<question_text>`
-- `CHEST_ANSWER <answer>` — Trả lời câu hỏi đang mở để nhận coin (`150` / `500` / `2000`)
+- `CHEST_ANSWER <answer>` — Trả lời câu hỏi đang mở để nhận coin (`100` / `500` / `2000`)
 
 > Mỗi phiên chỉ có **1 câu hỏi đang mở**: phải `CHEST_ANSWER` trước khi mở rương khác (`409` nếu mở tiếp — chống "đổi câu hỏi" để chọn câu dễ). Trả lời sai thì mất rương (không bị trừ coin); đăng xuất cũng hủy câu hỏi đang mở. Đáp án không phân biệt hoa/thường và bỏ khoảng trắng hai đầu. Được phép mở rương cả trong trận đấu để kiếm coin tiếp tế.
 
 ### 2.4. Cửa hàng & Sửa chữa (Shop)
 - `SHOP_BUY <item>` — Mua trang bị cho phi thuyền:
   - `AMMO30` — 100 coin / thùng 50 viên đạn 30mm
-  - `LASER` — 900 coin / 1 khẩu pháo laze (tính vào giới hạn 4 pháo)
+  - `LASER` — 1000 coin / 1 khẩu pháo laze (tính vào giới hạn 4 pháo)
   - `POWER` — 100 coin / 1 bộ nguồn laze (10 lần bắn)
-  - `MISSILE` — 1500 coin / 1 quả tên lửa (tối đa 4 tên lửa)
+  - `MISSILE` — 2000 coin / 1 quả tên lửa (tối đa 4 tên lửa)
   - `ARMOR_BASIC` — 1000 coin / giáp cơ bản (+500 Armor, tối đa 2 lớp giáp)
   - `ARMOR_REINFORCED` — 2000 coin / giáp tăng cường (+1500 Armor, tối đa 2 lớp giáp)
 - `SHIP_REPAIR <hp_amount>` — Sửa chữa tàu (1 coin / 1 HP, không vượt quá 1000 HP)
@@ -71,17 +71,19 @@ Giao thức chạy trên **TCP**, định dạng dòng văn bản kết thúc b�
 - `CHALLENGE_DECLINE <from_team>` — *(Đội trưởng)* Từ chối lời mời thách đấu
 - `BATTLE_STATUS` — Xem trạng thái trận đấu hiện tại (HP/Armor của 2 đội)
 - `BATTLE_STATUS UI` — Trả về `200 BATTLE_STATUS` và hai nhóm liên tiếp, cách nhau bằng khoảng trắng. Mỗi nhóm gồm tên đội, số thành viên, rồi một bộ `username hp armor` cho mỗi thành viên.
-- `BATTLE_STATUS UI` appends `TURN <turn_number> <active_username> <remaining_ms>` after both teams. The CLI status includes the turn number and active pilot.
-- `BATTLE_PASS` - End the active pilot's turn without firing (`409` when it is not your turn).
-- `ATTACK <target_username> <CANNON30|LASER|MISSILE>` — Tấn công phi thuyền đối phương
+- Cuối phản hồi có `ARENA <id> <seq>`. Lệnh này đồng thời đăng ký nhận `210 FRAME` cho đến hết trận hoặc ngắt kết nối.
+- `INPUT <id> <seq> <dx> <dy> <aimX> <aimY> <weapon> <fire>` — Mỗi trục chuyển động nhận −1, 0 hoặc 1. Điểm ngắm nằm trong bản đồ 1200 × 640. Vũ khí 1/2/3 tương ứng pháo 30 mm, laze, tên lửa. Giữ bắn bằng 1, nhả bằng 0. Trả `200 INPUT` khi nhận điều khiển, `400` nếu sai định dạng, `409` nếu sai trận hoặc số thứ tự không tăng, `403` nếu bị hạ. Máy chủ dừng chuyển động và bắn sau 300 ms thiếu tín hiệu.
+- `210 FRAME id tick pilot... | shot...` — Thứ tự tàu như `BATTLE_STATUS UI`. Mỗi tàu có `x,y,dx,dy,aimX,aimY,hp,armor,ammo,power,missiles,seq,readyTick`. Mỗi viên đạn có `ownerIndex,weapon,x,y,10vx,10vy`, chỉ số bắt đầu từ 0, vận tốc tính bằng pixel mỗi bước nhân 10. Bước âm là đếm ngược.
+- `ATTACK <target_username> <CANNON30|LASER|MISSILE>` — CLI nhắm đến vị trí hiện tại của mục tiêu. `200 ATTACK queued.` xác nhận xếp lệnh bắn, mục tiêu có thể né.
 - `BATTLE_SURRENDER` — *(Đội trưởng)* Đầu hàng: trận kết thúc ngay, đội đối phương thắng (`409` nếu không trong trận, `403` nếu không phải Đội trưởng)
 
 #### Luật thách đấu & chiến đấu
 - Chỉ hỗ trợ **1v1, 2v2, 3v3**. `CHALLENGE_SEND` và `CHALLENGE_ACCEPT` trả `409` nếu số thành viên hai đội khác nhau. Khi chấp nhận, mọi thành viên của cả hai đội phải trực tuyến và còn HP; nếu không trả `409`, lời mời vẫn chờ xử lý. Trận đã bắt đầu vẫn áp dụng luật mất kết nối và bị hạ như trước.
 - Chỉ **Đội trưởng** được gửi / chấp nhận / từ chối thách đấu (`403` nếu không phải). Cả hai đội phải đang rảnh (`409` nếu đang trong trận) và còn ít nhất 1 phi thuyền có `HP > 0` khi gửi lời mời.
 - Mỗi đội chỉ giữ **1 lời mời thách đấu chờ duyệt** (hiển thị trong `TEAM_INFO`). Lời mời bị hủy tự động khi trận đấu bắt đầu hoặc khi đội gửi giải tán.
-- Vũ khí: `CANNON30` (cần pháo 30mm, tốn 1 viên `ammo30`, `Dam = 200`), `LASER` (cần pháo laze, tốn 1 lần bắn `laser_charges`, `Dam = 400`), `MISSILE` (tốn 1 quả tên lửa, `Dam = 950`). Thiếu vũ khí/đạn → `403`.
-- Teams alternate one attack per turn, starting with the challenger. The server rotates through each team's living online members. Each turn lasts 12000 ms; a successful attack, pass, timeout, or unavailable active pilot advances it. Invalid attacks do not consume a turn. Out-of-turn attacks return `409`. A team without living online pilots forfeits without a reward.
+- Vũ khí: `CANNON30` (cần pháo 30mm, tốn 1 viên `ammo30`, `Dam = 10`), `LASER` (cần pháo laze, tốn 1 lần bắn `laser_charges`, `Dam = 100`), `MISSILE` (tốn 1 quả tên lửa, `Dam = 800`). Thiếu vũ khí/đạn → `403`.
+- Một bước mô phỏng dài 20 ms. Tàu bay tối đa 300 px/s trong nửa bản đồ của đội. Pháo 30 mm hồi sau 120 ms, laze sau 440/360/280 ms với 1/2/3 khẩu, tên lửa sau 1100 ms. Đổi vũ khí vẫn phải chờ hồi. Đạn trượt cũng tiêu hao.
+- Khi mọi tàu còn sống và trực tuyến đều hết đạn khả dụng, máy chủ chờ hết đạn trên bản đồ rồi so tổng HP, bỏ qua giáp. Điểm bằng nhau hoặc cùng bị hạ trong một bước thì hòa. Đội còn tàu nhưng không còn phi công sống trực tuyến bị xử bỏ cuộc.
 - Sát thương: mỗi điểm `Armor` hấp thụ (và bị tiêu hao) 1 điểm `Dam`, phần dư trừ vào `HP` (không âm). Khi `Armor` về 0, số lớp giáp được reset để có thể mua lại giáp.
 - Phi thuyền `HP == 0` là **đã bị hạ**: không thể bắn (`403`) và không thể bị nhắm bắn (`409`). Chỉ được bắn phi thuyền thuộc đội đối phương trong cùng trận (`400` nếu cùng đội, `404` nếu không thuộc trận).
 - Trong trận: **không được** `SHIP_REPAIR` hay mua giáp (`409`); vẫn được mua đạn, pháo laze, bộ nguồn và tên lửa để tiếp tế. Không được rời đội / kick / mời / duyệt thành viên.
@@ -96,15 +98,13 @@ Giao thức chạy trên **TCP**, định dạng dòng văn bản kết thúc b�
 Các thông báo có thể đến trước phản hồi của lệnh đang chờ. Client đọc tiếp sau mỗi dòng `210`.
 | Sự kiện | Người nhận | Mẫu |
 |---|---|---|
-| Lượt mới | Cả 2 đội | `210 BATTLE_TURN <turn_number> <team_name> <active_username> 12000` |
-| Pass turn | Both teams | `210 BATTLE_PASS <turn_number> <username>` |
-| Timeout | Both teams | `210 BATTLE_TIMEOUT <turn_number> <username>` |
-| Pilot unavailable | Both teams | `210 BATTLE_SKIP <turn_number> <username>` |
+| Cập nhật bản đồ | Phiên đã đăng ký | `210 FRAME id tick ...` mỗi 40 ms |
 | Lời mời thách đấu | Toàn bộ đội bị thách đấu | `210 CHALLENGE \| Doi 'A' (Doi truong: x) thach dau doi 'B'! ...` |
 | Từ chối / hủy lời mời | Đội trưởng liên quan | `210 CHALLENGE \| Doi 'B' da tu choi loi moi thach dau cua doi 'A'.` |
 | Bắt đầu trận | Cả 2 đội (trừ người chấp nhận) | `210 BATTLE_START \| Tran #N: Doi 'A' vs Doi 'B' bat dau! ...` |
-| Mỗi phát bắn | Cả 2 đội (trừ người bắn – nhận `200 ATTACK`) | `210 BATTLE_HIT \| Tran #N: 'x' (Doi 'A') ban 'y' (Doi 'B') bang LASER: Dam 400, giap hap thu a, HP -h -> HP .../1000, Armor ...` |
+| Trúng đích | Cả 2 đội | `210 BATTLE_HIT \| shooter victim weapon armorLost hpLost hpRemaining` |
 | Phi công rời mạng | Cả 2 đội | `210 BATTLE \| Phi cong 'x' (Doi 'A') da roi mang trong tran #N.` |
-| Kết thúc trận (hạ toàn bộ) | Cả 2 đội | `210 BATTLE_END \| Tran #N ket thuc: Doi 'A' CHIEN THANG! Toan bo phi thuyen doi 'B' da bi ha. Moi thanh vien doi thang +1000 coin.` |
+| Hạ toàn bộ | Cả 2 đội | `210 BATTLE_END \| Tran #0 ELIMINATION HP 500-0 \| Doi 'A' CHIEN THANG! +1000 coin` |
+| Hết đạn | Cả 2 đội | `210 BATTLE_END \| Tran #0 AMMO HP 800-800 \| DRAW` |
 | Kết thúc trận (bỏ cuộc) | Cả 2 đội | `210 BATTLE_END \| Tran #N ket thuc: Doi 'B' bo cuoc (tat ca phi cong roi mang). Doi 'A' CHIEN THANG!` |
 | Kết thúc trận (đầu hàng) | Cả 2 đội | `210 BATTLE_END \| Tran #N ket thuc: Doi 'B' dau hang. Doi 'A' CHIEN THANG! (Thang do doi phuong dau hang khong duoc thuong coin.)` |

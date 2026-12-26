@@ -30,7 +30,7 @@ async function startGame() {
         const msys = 'C:/msys64/ucrt64/bin/gcc.exe';
         const cc = process.env.CC || (windows && existsSync(msys) ? msys : 'gcc');
         const build = spawnSync(cc, ['-O2', '-Wall', '-Wextra', '-Icommon', '-Isrc/server',
-            '-o', binary, ...files.filter(f => f.endsWith('.c')), ...(windows ? ['-lws2_32'] : [])],
+            '-o', binary, ...files.filter(f => f.endsWith('.c')), ...(windows ? ['-lws2_32'] : ['-lm'])],
             {stdio: 'inherit'});
         if (build.error || build.status !== 0) throw new Error('Build failed. Install GCC or build the server with make first.');
     }
@@ -55,10 +55,13 @@ const sessions = new Map();
 function openSession(res) {
     const id = randomUUID();
     const socket = createConnection({host, port: +tcp});
-    const session = {socket, pending: null};
+    const session = {socket, pending: []};
     res.writeHead(200, {'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store'});
     res.flushHeaders();
-    const push = data => res.write('data: ' + JSON.stringify(data) + '\n\n');
+    const push = data => {
+        if (res.writableNeedDrain && data.message?.startsWith('FRAME ')) return;
+        res.write('data: ' + JSON.stringify(data) + '\n\n');
+    };
     const keepAlive = setInterval(() => res.write(': heartbeat\n\n'), 15000);
     const timer = setTimeout(() => socket.destroy(), 6000);
     socket.setNoDelay();
@@ -68,7 +71,7 @@ function openSession(res) {
         clearInterval(keepAlive);
         clearTimeout(timer);
         sessions.delete(id);
-        session.pending?.writeHead(502).end();
+        for (const reply of session.pending) reply.writeHead(502).end();
         res.end();
     });
     createInterface({input: socket, crlfDelay: Infinity}).on('line', line => {
@@ -78,15 +81,14 @@ function openSession(res) {
             push({id});
         } else if (line.startsWith('210 ')) {
             push({message: line.slice(4)});
-        } else if (session.pending) {
-            session.pending.end(line);
-            session.pending = null;
+        } else if (session.pending.length) {
+            session.pending.shift().end(line);
         }
     });
 }
 
 const types = {html: 'text/html', css: 'text/css', js: 'text/javascript', png: 'image/png'};
-const files = new Map(['index.html', 'game.js', 'art.js', 'style.css', 'sky.png'].map(name =>
+const files = new Map(['index.html', 'game.js', 'arena.js', 'art.js', 'style.css', 'sky.png'].map(name =>
     ['/' + name, {body: readFileSync('src/client/web/' + name), type: types[name.split('.').pop()]}]));
 createServer(async (req, res) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
@@ -100,7 +102,7 @@ createServer(async (req, res) => {
     }
     if (req.method === 'POST' && req.url === '/command') {
         const session = sessions.get(req.headers['x-session']);
-        if (!session || session.pending) return res.writeHead(409).end();
+        if (!session || session.pending.length >= 12) return res.writeHead(409).end();
         if (!(+req.headers['content-length'] <= 2046)) return res.writeHead(413).end();
         let body = '';
         req.setEncoding('utf8');
@@ -109,8 +111,8 @@ createServer(async (req, res) => {
         } catch { return res.destroy(); }
         if (!body.trim() || /[\r\n\0]/.test(body) || Buffer.byteLength(body) > 2046)
             return res.writeHead(400).end();
-        if (session.pending || session.socket.destroyed) return res.writeHead(409).end();
-        session.pending = res;
+        if (session.pending.length >= 12 || session.socket.destroyed) return res.writeHead(409).end();
+        session.pending.push(res);
         session.socket.write(body + '\n');
         return;
     }

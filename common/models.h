@@ -58,15 +58,29 @@ typedef struct {
     char answer[64];
 } QuizQuestion;
 
+typedef enum { WEAPON_NONE, WEAPON_CANNON30, WEAPON_LASER, WEAPON_MISSILE } WeaponType;
+
 typedef struct {
-    int active;
-    int team_a_id;
-    int team_b_id;
-    int turn_side;
-    int turn_user;
-    int next_member[2];
-    unsigned int turn_number;
-    long long turn_deadline;
+    int uid, side, seq;
+    double x, y;
+    int dx, dy, aim_x, aim_y;
+    WeaponType weapon;
+    int trigger, tap, expires, ready, streaming;
+} Pilot;
+
+typedef struct {
+    int owner, damage;
+    WeaponType weapon;
+    double x, y, vx, vy;
+} Shot;
+
+typedef struct {
+    int active, team_a_id, team_b_id;
+    unsigned id;
+    long long next_step;
+    int tick, pilot_count, shot_count;
+    Pilot pilots[MAX_PILOTS];
+    Shot shots[MAX_SHOTS];
 } Match;
 
 typedef struct {
@@ -81,7 +95,8 @@ typedef struct {
     int recv_len;
     int discarding;         /* 1 neu dang bo qua phan con lai cua 1 dong qua dai */
     int closing;            /* 1 neu phien can bi ngat (vd: client khong doc du lieu) */
-    long send_wait_ms;      /* Tong thoi gian Server da phai cho gui du lieu trong vong poll() hien tai */
+    char output[32768];
+    int queued;
 } ClientSession;
 
 /* Trang thai dung chung cua toan bo Server */

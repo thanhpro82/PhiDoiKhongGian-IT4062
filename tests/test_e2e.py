@@ -60,18 +60,6 @@ def earn_gold(client, answers, times):
         expect(client, f"CHEST_ANSWER {answers[question]}", 200, "+2000 coin")
 
 
-def alive_ships(status_line, team):
-    """Parse BATTLE_STATUS and return usernames of the team's ships with HP > 0."""
-    seg = next(s for s in status_line.split(" | ") if s.startswith(f"Doi '{team}'"))
-    ships = seg.split(": ", 1)[1].split("], ")
-    alive = []
-    for ship in ships:
-        name, rest = ship.split("[", 1)
-        if "DA BI HA" not in rest:
-            alive.append(name)
-    return alive
-
-
 def scenario_full_match(port, answers):
     names_a = ["alpha1", "alpha2", "alpha3"]
     names_b = ["bravo1", "bravo2", "bravo3"]
@@ -109,7 +97,7 @@ def scenario_full_match(port, answers):
             expect(c, "SHOP_BUY LASER", 200)
             expect(c, "SHOP_BUY POWER", 200)
             expect(c, "SHOP_BUY MISSILE", 200)
-            expect(c, "STATUS", 200, "Coins: 2500", "Armor: 500 (1/2 lop)", "PhaoLaze: 1 (10 lan ban)",
+            expect(c, "STATUS", 200, "Coins: 1900", "Armor: 500 (1/2 lop)", "PhaoLaze: 1 (10 lan ban)",
                    "TenLua: 1/4")
         print("[PASS] A4. Weapons and armor bought (laser, power, missile, basic armor)")
 
@@ -120,31 +108,19 @@ def scenario_full_match(port, answers):
             c.drain_notifications()
         print("[PASS] A5. Challenge sent and accepted")
 
-        # Follow the server's active pilot, attacking once on each turn.
-        winner = None
-        rounds = 0
-        while winner is None:
-            rounds += 1
-            assert rounds < 200, "battle did not converge"
-            st = expect(a1, "BATTLE_STATUS", 200)
-            name = st.split(" | TURN ")[1].split()[1]
-            side, enemy_team = ("Alpha", "Bravo") if name in names_a else ("Bravo", "Alpha")
-            targets = alive_ships(st, enemy_team)
-            assert targets
-            for weapon in ("MISSILE", "LASER", "CANNON30"):
-                resp = cl[name].cmd(f"ATTACK {targets[0]} {weapon}")
-                if resp.startswith("200 "):
-                    if "CHIEN THANG" in resp:
-                        winner = side
-                    break
-                assert resp.startswith("403 "), resp
-            else:
-                expect(cl[name], "SHOP_BUY AMMO30", 200)
-        loser_names = names_b if winner == "Alpha" else names_a
-        winner_names = names_a if winner == "Alpha" else names_b
+        # All three pilots can fire simultaneously in their own lanes.
+        time.sleep(2.1)
+        for i, name in enumerate(names_a):
+            expect(cl[name], f"ATTACK {names_b[i]} MISSILE", 200)
+        time.sleep(1.2)
+        for _ in range(7):
+            for i, name in enumerate(names_a):
+                expect(cl[name], f"ATTACK {names_b[i]} LASER", 200)
+            time.sleep(.52)
         for c in cl.values():
-            notes_with(c, "BATTLE_END", f"'{winner}' CHIEN THANG")
-        print(f"[PASS] A6. Battle finished after {rounds} rounds: {winner} destroyed every enemy ship")
+            notes_with(c, "BATTLE_END", "'Alpha' CHIEN THANG")
+        winner_names, loser_names = names_a, names_b
+        print("[PASS] A6. Concurrent 3v3 combat, armor, missiles and lasers")
 
         assert "DANG DAU" not in expect(a1, "TEAM_LIST", 200)
         for n in loser_names:
@@ -178,7 +154,9 @@ def scenario_disconnect(port):
         expect(dx2, "TEAM_ACCEPT_INVITE Delta", 200)
         expect(cx1, "CHALLENGE_SEND Delta", 200)
         expect(dx1, "CHALLENGE_ACCEPT Charlie", 200)
+        time.sleep(2.1)
         expect(cx1, "ATTACK dx1 CANNON30", 200)
+        time.sleep(1.05)
         for c in cl.values():
             c.drain_notifications()
 
@@ -188,16 +166,17 @@ def scenario_disconnect(port):
             notes_with(c, "roi mang", "cx1")
         st = expect(dx2, "BATTLE_STATUS", 200, "Doi 'Charlie' (con 2/2 tau)")
         assert "cx1[HP 1000/1000, Armor 0, offline]" in st, st
-        assert "dx1[HP 800/1000, Armor 0]" in st, st
+        assert "dx1[HP 990/1000, Armor 0]" in st, st
         same = expect(cx2, "BATTLE_STATUS", 200)
         assert same.split(" | Vu khi")[0] == st.split(" | Vu khi")[0], (same, st)
-        expect(dx1, "BATTLE_PASS", 200)
-        expect(cx2, "ATTACK dx1 CANNON30", 200, "HP 600/1000")
-        notes_with(dx1, "BATTLE_HIT", "HP 600/1000")
+        expect(cx2, "ATTACK dx1 CANNON30", 200)
+        time.sleep(1.1)
+        notes_with(dx1, "BATTLE_HIT", "cx2 dx1 CANNON30 0 10 980")
         print("[PASS] B1. Abrupt disconnect: others notified, consistent state, match continues")
 
         # Offline ship can still be targeted, and the match is still locked
-        expect(dx2, "ATTACK cx1 CANNON30", 200, "HP 800/1000")
+        expect(dx2, "ATTACK cx1 CANNON30", 200)
+        time.sleep(1.1)
         expect(cx2, "TEAM_LEAVE", 409)
 
         # Last Charlie pilot drops -> forfeit
@@ -214,7 +193,7 @@ def scenario_disconnect(port):
         # cx1 dropped while cx2 was online -> cx2 led; cx2 then dropped too. Logging back in
         # while the leader (cx2) is offline hands leadership to cx1.
         expect(back, "TEAM_INFO", 200, "Doi: Charlie", "SAN SANG", "Doi truong: cx1", "cx1, cx2")
-        expect(back, "STATUS", 200, "HP: 800/1000", "Phao30mm: 1 (49 vien)")
+        expect(back, "STATUS", 200, "HP: 990/1000", "Phao30mm: 1 (49 vien)")
         expect(back, "BATTLE_STATUS", 404)
         expect(back, "CHALLENGE_SEND Delta", 200)
         print("[PASS] B3. Reconnected pilot finds team & ship intact, takes over as leader, challenges again")
