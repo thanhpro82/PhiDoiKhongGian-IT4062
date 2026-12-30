@@ -2,17 +2,18 @@
 
 Đội trưởng viết kế hoạch tác chiến ra một tệp, mã hóa bằng khóa mà cả đội đã thống nhất rồi mới chia sẻ (ví dụ qua
 ARCHIVE); đồng đội giải mã bằng đúng khóa đó. VAULT không giữ lại tệp nào. Mã Caesar chỉ có 26 khóa và đường truyền
-không được mã hóa, nên đây là bài tập về truyền tệp, không phải cách giữ bí mật thật sự.
+không được mã hóa, nên nó giữ kế hoạch khỏi con mắt tình cờ, không phải cách giữ bí mật thật sự.
 
-Dịch vụ áp dụng **HW6 Bài 1** (TCP, đa luồng) và **HW7 Bài 1** (cùng bài, server dùng `poll()`). Cả hai mô hình đều có
-trong chương trình, chọn bằng `--vault-engine threads|poll` (mặc định `threads`); client không phân biệt được chúng.
+Tệp có thể nặng tới 16 MB, vừa phải chờ mạng vừa phải tính, nên việc này nằm ngoài server game. VAULT có hai động cơ thay
+thế được cho nhau: **mỗi khách một luồng**, hoặc **một vòng `poll()`** chia việc thành đoạn nhỏ. Chọn bằng
+`--vault-engine threads|poll` (mặc định `threads`); client không phân biệt được chúng.
 
 | Mã nguồn | Việc |
 |---|---|
 | `common/vault.c`, `vault.h` | Khung thông điệp, bộ đệm nhận, đọc khóa, mã Caesar: client và server dùng chung |
-| `src/services/vault.c`, `vault_job.h` | Bước B3 – B5 của đề cho một tệp: lưu tệp tạm, mã hóa, đọc kết quả, xóa |
-| `src/services/vault_threads.c` | HW6: mỗi khách một luồng, gọi hàm bị chặn |
-| `src/services/vault_poll.c` | HW7: một luồng, mỗi khách một máy trạng thái |
+| `src/services/vault.c`, `vault_job.h` | Trọn việc cho một tệp: lưu tệp tạm, mã hóa, đọc kết quả, xóa |
+| `src/services/vault_threads.c` | Mỗi khách một luồng, gọi hàm bị chặn |
+| `src/services/vault_poll.c` | Một luồng, mỗi khách một máy trạng thái |
 | `src/client/vault_menu.c` | Menu và hàm `vault_transform()` (menu ARCHIVE cũng gọi được) |
 
 ## Thông điệp: `Opcode (1 byte) | Length (2 byte, thứ tự byte mạng) | Payload (Length byte)`
@@ -83,7 +84,7 @@ Ví dụ `Doi Alpha tan cong luc 21h30` với khóa `3` thành `Grl Doskd wdq fr
 
 ## Kiểm thử chứng minh điều gì
 
-`python3 tests/test_vault.py` (10 – 20 giây) thử cả hai mô hình bằng một client thứ hai viết riêng từ đề bài:
+`python3 tests/test_vault.py` (10 – 20 giây) thử cả hai mô hình bằng một client thứ hai, viết độc lập với client của game:
 
 - Mọi giá trị byte, khóa âm và khóa rất lớn, tệp từ 0 byte tới đúng 16 MB, khung đến từng byte hoặc dính nhau.
 - 20 kiểu sai giao thức đều nhận được Opcode 3; khung này vẫn tới nơi khi client còn 4 MB đang gửi dở.

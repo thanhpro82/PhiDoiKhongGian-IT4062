@@ -41,7 +41,7 @@
 Mục tiêu kỹ thuật:
 
 1. Thiết kế **giao thức tầng ứng dụng** rõ ràng, có mã trạng thái và thông báo đẩy.
-2. Dùng đúng chỗ **mỗi mô hình server đã học** trong một sản phẩm thống nhất: `poll()`, `select()`, đa luồng, đa tiến trình, I/O điều khiển bằng tín hiệu, non-blocking, UDP tin cậy. Bảng đối chiếu với HW5 – HW8: [HOMEWORK.md](HOMEWORK.md).
+2. **Trận đấu không được đứng lại vì bất cứ ai**: người chơi mạng chậm, người đang đăng nhập, người rút cáp, khán giả, người tải tệp. Vòng lặp chính không bao giờ chờ ai; việc nào phải chờ hoặc phải tính lâu thì đưa ra luồng, tiến trình hoặc dịch vụ riêng, chọn theo tính chất của từng việc. Từng tình huống và lý do lựa chọn: [NETWORKING.md](NETWORKING.md).
 3. **Server giữ quyền quyết định**: lượt, đồng hồ, sát thương, tiền đều tính ở server; client chỉ hiển thị.
 4. Chịu được **mạng thật**: dữ liệu phân mảnh, client chậm, rút cáp, đổi địa chỉ IP, mất điện giữa lúc ghi file.
 
@@ -76,7 +76,7 @@ flowchart LR
         CLI["Client dòng lệnh<br/>src/client"]
         WEB["Trình duyệt"]
         GW["play.mjs<br/>cổng nối web"]
-        NC["nc hoặc client bài tập"]
+        NC["nc hoặc client khác"]
     end
     subgraph Host["Máy chủ: ./server 5500"]
         GAME["SERVER GAME · TCP 5500<br/>poll(), non-blocking<br/>4 luồng băm mật khẩu"]
@@ -96,7 +96,7 @@ flowchart LR
 ```
 
 - **Server game** là tiến trình duy nhất đọc, ghi tài khoản và lịch sử, và là nơi duy nhất phán quyết mật khẩu. Nhờ vậy không cần khóa tệp hay bộ nhớ dùng chung giữa các tiến trình.
-- **Năm dịch vụ** mỗi cái là một tiến trình con (trên Windows là một luồng). Khi cần dữ liệu, chúng hỏi server game qua TCP như một client bình thường. Một dịch vụ hỏng không làm hỏng trận đấu, nhưng chỉ chạy lại khi khởi động lại server; server tắt thì các dịch vụ tắt theo, kể cả khi bị `kill -9`.
+- **Năm dịch vụ** lo những việc phải chờ hoặc phải tính lâu; mỗi cái là một tiến trình con (trên Windows là một luồng). Khi cần dữ liệu, chúng hỏi server game qua TCP như một client bình thường. Một dịch vụ hỏng không làm hỏng trận đấu, nhưng chỉ chạy lại khi khởi động lại server; server tắt thì các dịch vụ tắt theo, kể cả khi bị `kill -9`.
 - **Không cấp phát động trong server game**: mọi bảng là mảng tĩnh có giới hạn trong [common/protocol.h](../common/protocol.h), nên không thể rò rỉ bộ nhớ khi chạy lâu.
 
 ### 3.2. Vòng lặp sự kiện của server game
@@ -304,7 +304,7 @@ Thưởng nằm ở `accounts.txt` còn kết quả nằm ở `history.txt`. Đ�
 | Luật chơi và dữ liệu | `test_team`, `test_battle`, `test_combat`, `test_records`, `test_economy` | Từng lệnh và từng lý do từ chối; bốn cách kết thúc trận; thưởng, thống kê, đấu lại; tệp dữ liệu sau khi `kill -9` giữa lúc ghi |
 | Phiên và độ bền | `test_sessions`, `test_recovery`, `test_expiry`, `test_e2e`, `test_lan` | Khóa tài khoản, khôi phục phiên, lệnh bị chia nhỏ hoặc dính nhau, client không đọc, rút cáp trong một mạng LAN ảo |
 | Giao diện | `test_client`, `test_demo`, `test_ui`, `test_browser` | Client thật được gõ phím qua đường ống, kể cả toàn bộ [DEMO.md](DEMO.md); cổng web; Chrome thật với cửa sổ rộng từ 320 đến 1280 px |
-| Năm dịch vụ | `test_services`, `test_portal`, `test_observer`, `test_vault`, `test_beacon`, `test_archive`, `test_plan` | Đúng giao thức và đúng mô hình đề yêu cầu; đường truyền mất, lặp, đảo, hỏng gói; dịch vụ chết hoặc bị phá |
+| Năm dịch vụ | `test_services`, `test_portal`, `test_observer`, `test_vault`, `test_beacon`, `test_archive`, `test_plan` | Đúng giao thức, đúng mô hình tiến trình, luồng và tín hiệu; đường truyền mất, lặp, đảo, hỏng gói; dịch vụ chết hoặc bị phá |
 | Kiểm chéo | `test_monkey`, `test_docs` | Chơi ngẫu nhiên và so từng bước với một mô hình luật chơi viết độc lập bằng Python; lệnh, giá, liên kết trong tài liệu khớp với chương trình |
 
 `test_lan` chỉ chạy trên Linux, `test_browser` cần Node.js 22 và Chrome hoặc Edge; thiếu thì được ghi là bỏ qua chứ không tính là đạt.
@@ -315,10 +315,10 @@ Lần chạy trên đúng bản mã này, ngày 30/12/2026, trên một máy tí
 
 | Hệ điều hành | Đạt | Lỗi | Bỏ qua | Thời gian |
 |---|---|---|---|---|
-| Windows 11 | 22 | 0 | 1: `test_lan`, cần mạng ảo của Linux | 103 giây |
-| Ubuntu 24.04 | 22 | 0 | 1: `test_browser`, máy này chỉ có Node.js 18 | 76 giây |
+| Windows 11 | 22 | 0 | 1: `test_lan`, cần mạng ảo của Linux | 92 giây |
+| Ubuntu 24.04 | 22 | 0 | 1: `test_browser`, máy này chỉ có Node.js 18 | 54 giây |
 
-- Trong lần chạy đó, `test_monkey` gửi khoảng 74.000 lệnh và chơi 78 trận ngẫu nhiên; mọi câu trả lời đều có mã hợp lệ, còn từng lượt, từng phát bắn, kết quả, thống kê và số coin đều khớp với mô hình viết độc lập.
+- Trong lần chạy đó, `test_monkey` gửi khoảng 99.000 lệnh và chơi 97 trận ngẫu nhiên; mọi câu trả lời đều có mã hợp lệ, còn từng lượt, từng phát bắn, kết quả, thống kê và số coin đều khớp với mô hình viết độc lập.
 
 ### 8.3. Số đo
 
@@ -401,4 +401,4 @@ Kịch bản demo từng bước: [DEMO.md](DEMO.md). Menu client và phím tắ
 
 ---
 
-*Tài liệu liên quan:* [README](../README.md) · [Đặc tả giao thức](PROTOCOL.md) · [Đối chiếu HW5 – HW8](HOMEWORK.md) · [Cân bằng](BALANCE.md) · [Kịch bản demo](DEMO.md) · [Phân công](TASK_SPLIT.md)
+*Tài liệu liên quan:* [README](../README.md) · [Đặc tả giao thức](PROTOCOL.md) · [Các bài toán mạng của trò chơi](NETWORKING.md) · [Cân bằng](BALANCE.md) · [Kịch bản demo](DEMO.md) · [Phân công](TASK_SPLIT.md)

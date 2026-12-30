@@ -24,18 +24,18 @@ Mỗi thành viên phụ trách một nhóm tệp, dùng chung đặc tả [PROT
 | #19 | Thống kê, bảng xếp hạng | Khánh | `records.c`, `stats.c` | ✅ |
 | #20 | Lịch sử trận, đấu lại | Khánh | `records.c`, `battle.c` | ✅ |
 
-## 2. Phần áp dụng kiến thức HW5 – HW8
+## 2. Các dịch vụ đi kèm và phần mạng dùng chung
 
-Năm dịch vụ mạng và các kỹ thuật dùng trong server game chưa gắn với issue nào, nên khi bảo vệ nhóm tự chia người trình bày; cách chia gợi ý nằm ở [kịch bản thuyết trình](slides/script.md). Bảng đối chiếu đầy đủ ở [HOMEWORK.md](HOMEWORK.md).
+Năm dịch vụ mạng và các kỹ thuật dùng trong server game chưa gắn với issue nào, nên khi bảo vệ nhóm tự chia người trình bày; cách chia gợi ý nằm ở [kịch bản thuyết trình](slides/script.md). Mỗi phần giải quyết tình huống nào trong game: [NETWORKING.md](NETWORKING.md).
 
-| Phần | Kiến thức | Tệp |
+| Phần | Việc trong game, kỹ thuật | Tệp |
 |---|---|---|
-| Server game | `poll()`, non-blocking, `readv` / `writev`, luồng băm mật khẩu | `src/server/main.c`, `net.c`, `workers.c` |
-| PORTAL | `fork()`, `SIGCHLD`, đăng nhập nhiều cửa sổ | `src/services/portal.c` |
-| OBSERVER | `select()` | `src/services/observer.c` |
-| VAULT | đa luồng và `poll()`, thông điệp Opcode – Length – Payload | `src/services/vault*.c`, `common/vault.c` |
-| BEACON | UDP, `SIGIO`, DNS | `src/services/beacon.c` |
-| ARCHIVE | giao thức truyền tệp tin cậy trên UDP | `src/services/archive.c`, `common/stp.c` |
+| Server game | Trận đấu chung cho mọi người: `poll()`, non-blocking, `readv` / `writev`, luồng băm mật khẩu | `src/server/main.c`, `net.c`, `workers.c` |
+| PORTAL | Hồ sơ ở nhiều cửa sổ: `fork()`, `SIGCHLD` | `src/services/portal.c` |
+| OBSERVER | Khán đài: `select()` | `src/services/observer.c` |
+| VAULT | Mã hóa kế hoạch: đa luồng và `poll()`, thông điệp Opcode – Length – Payload | `src/services/vault*.c`, `common/vault.c` |
+| BEACON | Tìm server, tra tên miền: UDP, `SIGIO`, DNS | `src/services/beacon.c` |
+| ARCHIVE | Báo cáo trận, tệp của đồng đội: giao thức truyền tệp tin cậy trên UDP | `src/services/archive.c`, `common/stp.c` |
 
 ## 3. Quy trình Git
 

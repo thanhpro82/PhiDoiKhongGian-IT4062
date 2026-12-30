@@ -1,4 +1,4 @@
-/* Phia client cua BEACON (UDP): phan giai ten mien (HW8.2) va tim server game trong mang LAN */
+/* Phia client cua BEACON (UDP): phan giai ten mien va tim server game trong mang LAN */
 
 #include "beacon.h"
 #include "console.h"

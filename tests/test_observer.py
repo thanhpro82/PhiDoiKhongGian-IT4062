@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""OBSERVER service: live viewers of every match in one select() loop (HW7.2), login and logout (HW5.1)."""
+"""OBSERVER service: live viewers of every match in one select() loop, login and logout."""
 
 from contextlib import contextmanager, suppress
 import os

@@ -1,6 +1,6 @@
 # KỊCH BẢN DEMO
 
-Kịch bản khoảng 15 phút cho buổi bảo vệ: hai đội ba phi công đi qua toàn bộ chức năng của game, có mất mạng giữa trận, thống kê và đấu lại. Phần năm dịch vụ mạng (HW5 – HW8) có kịch bản riêng ở [HOMEWORK.md, mục 3](HOMEWORK.md#3-thử-nhanh-từng-phần).
+Kịch bản khoảng 15 phút cho buổi bảo vệ: hai đội ba phi công đi qua toàn bộ chức năng của game, có mất mạng giữa trận, thống kê và đấu lại. Năm dịch vụ đi kèm có kịch bản riêng ở [NETWORKING.md, mục 3](NETWORKING.md#3-tự-thử-từng-phần).
 
 Các bảng từ mục 1 đến mục 6 được `tests/test_demo.py` gõ lại từng bước bằng client thật mỗi lần chạy `make test`, nên làm đúng thứ tự thì kết quả sẽ đúng như bảng.
 
@@ -97,7 +97,7 @@ T7 đang ở OBSERVER, một dịch vụ riêng dùng `select()`: từ đây m�
 | 5.12 | T4 | `21` `pilot1` `CANNON30` | `HP -200 -> HP 800/1000` |
 | 5.13 | T1 | `28` | `NHAT KY TRAN #1` `phong thu` `bo qua` |
 
-Bước 5.6 là "bắn nhanh" của HW8.1: server tách mã `1c` thành số `1` (tàu thứ nhất của đối phương) và chữ `c` (pháo 30mm).
+Bước 5.6 là "bắn nhanh", cho kịp lượt 12 giây: server tách mã `1c` thành số `1` (tàu thứ nhất của đối phương) và chữ `c` (pháo 30mm).
 
 ## 6. Mất mạng, kết quả, đấu lại
 

@@ -1,5 +1,5 @@
 /*
- * BEACON (UDP): phan giai ten mien va dia chi IP (HW8.2), gioi thieu server game cho mang LAN (DISCOVER).
+ * BEACON (UDP): phan giai ten mien va dia chi IP, gioi thieu server game cho mang LAN (DISCOVER).
  *
  * Mot lan tra cuu DNS co the mat nhieu giay, con DISCOVER phai duoc tra loi ngay. Vi vay viec nhan datagram tach
  * khoi viec tra cuu:

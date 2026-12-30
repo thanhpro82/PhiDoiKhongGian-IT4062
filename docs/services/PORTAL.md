@@ -2,10 +2,11 @@
 
 Trong game, một tài khoản chỉ có **một** phiên chơi. PORTAL cho người chơi dùng chính tài khoản đó để xem hồ sơ, bảng xếp hạng và lịch sử trận đấu ở **nhiều cửa sổ cùng lúc**, kể cả khi đang đánh trận. PORTAL chạy kèm server game, ở cổng game + 1. Nó không giữ số liệu nào: mọi câu hỏi được chuyển cho server game. Mã nguồn: `src/services/portal.c` (server), `src/client/portal_menu.c` (menu của client).
 
-| Bài tập | Yêu cầu | Trong PORTAL |
-|---|---|---|
-| HW5 bài 1 | Đăng nhập, đăng xuất; mỗi cửa sổ một tài khoản; một tài khoản ở nhiều cửa sổ; sai quá 3 lần thì khóa và `Status` trong file tài khoản thành 0 | `LOGIN`, `LOGOUT`, `WHOAMI`. Server game đếm lần sai và khóa, nên lần sai ở PORTAL và trong game được cộng chung. Khóa 60 giây; đặt `ACCOUNT_LOCK_SECONDS` = 0 trong `common/protocol.h` thì khóa hẳn |
-| HW6 bài 2 | Cũng ứng dụng đó, server dùng `fork()` | Mỗi khách một tiến trình con |
+| Người chơi cần | PORTAL làm thế nào |
+|---|---|
+| Mở hồ sơ ở nhiều cửa sổ, kể cả lúc đang đánh trận | Mỗi cửa sổ một tiến trình con `fork()`: cửa sổ nào chờ lâu thì chỉ cửa sổ đó chờ |
+| Mỗi cửa sổ một tài khoản, một tài khoản ở nhiều cửa sổ | `LOGIN`, `LOGOUT`, `WHOAMI`; bảng cửa sổ dùng chung cho biết tài khoản đang mở mấy cửa sổ |
+| Không ai dò được mật khẩu qua cổng phụ | Server game đếm lần sai và khóa, nên lần sai ở PORTAL và trong game được cộng chung. Sai quá 3 lần thì `Status` trong tệp tài khoản thành 0 và khóa 60 giây; đặt `ACCOUNT_LOCK_SECONDS` = 0 trong `common/protocol.h` thì khóa hẳn |
 
 ## 1. Giao thức
 

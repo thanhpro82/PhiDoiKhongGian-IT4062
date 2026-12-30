@@ -1,6 +1,6 @@
-# Run at 2026-12-30T00:04:57 on Linux 6.6.87.2-microsoft-standard-WSL2 (x86_64), Python 3.12.3
+# Run at 2026-12-30T03:49:04 on Linux 6.6.87.2-microsoft-standard-WSL2 (x86_64), Python 3.12.3
 # Suite: Web gateway, LAN mode and timed battle turns
-# Result: PASSED in 35.5s
+# Result: PASSED in 27.0s
 
 --- http_rules
 [PASS] Files, hosts, origins, commands of the services and repeated commands

@@ -6,7 +6,7 @@
 #include <stdint.h>
 
 /*
- * STP: GIAO THUC TRUYEN TEP TIN CAY TREN UDP (HW5 - Bai 2), dung chung cho dich vu ARCHIVE va client.
+ * STP: GIAO THUC TRUYEN TEP TIN CAY TREN UDP, dung chung cho dich vu ARCHIVE va client.
  *
  * Module nay khong dung toi socket va dong ho: nguoi goi dua vao goi vua nhan va thoi diem hien tai, roi lay ra goi
  * can gui. Nho vay hai phia dung chung mot ben gui (StpSender) va mot ben nhan (StpReceiver).

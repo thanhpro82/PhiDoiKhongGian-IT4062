@@ -211,18 +211,32 @@ class Page {
 
     // A real click: it only counts when nothing covers the button. `meanwhile` runs while the mouse button is down.
     // `clickCount` 2: the second click of a double click.
+    // News from the server may move the button away just before the mouse goes down: that press does nothing and is repeated.
     async click(selector, meanwhile, clickCount = 1) {
-        const {x,y} = await this.until('could not click '+selector,selector => {
-            const node = (document.querySelector('dialog[open]') ?? document).querySelector(selector);
-            if (!node || node.getAttribute('aria-disabled') === 'true' || document.querySelector('main[aria-busy=true]')) return;
-            node.scrollIntoView({block:'nearest'});
-            const box = node.getBoundingClientRect(), x = box.x+box.width/2, y = box.y+box.height/2;
-            return node.contains(document.elementFromPoint(x,y)) && {x,y};
-        },selector);
-        const mouse = type => this.call('Input.dispatchMouseEvent',{type,x,y,button:'left',clickCount});
-        await mouse('mousePressed');
-        await meanwhile?.();
-        await mouse('mouseReleased');
+        for (let hit = false; !hit;) {
+            const {x,y} = await this.until('could not click '+selector,selector => {
+                const node = (document.querySelector('dialog[open]') ?? document).querySelector(selector);
+                if (!node || node.getAttribute('aria-disabled') === 'true' || document.querySelector('main[aria-busy=true]')) return;
+                node.scrollIntoView({block:'nearest'});
+                const box = node.getBoundingClientRect(), x = box.x+box.width/2, y = box.y+box.height/2;
+                if (!node.contains(document.elementFromPoint(x,y))) return;
+                window.aim?.abort();
+                window.aim = new AbortController();
+                window.hit = undefined;
+                for (const type of ['pointerdown','mousedown','pointerup','mouseup','click']) addEventListener(type,event => {
+                    window.hit ??= !!event.target.closest(selector);
+                    if (window.hit) return;
+                    event.stopImmediatePropagation();
+                    event.preventDefault();
+                },{capture:true,signal:window.aim.signal});
+                return {x,y};
+            },selector);
+            const mouse = type => this.call('Input.dispatchMouseEvent',{type,x,y,button:'left',clickCount});
+            await mouse('mousePressed');
+            hit = await this.eval(() => window.hit !== false);
+            if (hit) await meanwhile?.();
+            await mouse('mouseReleased');
+        }
     }
     act(action, value, meanwhile) { return this.click(act(action,value),meanwhile); }
     async page(name) {

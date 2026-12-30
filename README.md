@@ -5,7 +5,7 @@
 
 Trò chơi chiến thuật theo lượt cho nhiều người: lập đội tối đa ba phi công, trả lời câu hỏi lập trình mạng để kiếm coin, mua trang bị, rồi thách đấu đội khác. Server viết bằng C trên TCP socket. Chơi bằng trình duyệt hoặc bằng client dòng lệnh.
 
-Đi kèm server game là năm dịch vụ mạng nhỏ, mỗi cái dùng một mô hình server đã học trong HW5 – HW8: `fork()`, `select()`, đa luồng và `poll()`, I/O điều khiển bằng tín hiệu, truyền tệp tin cậy trên UDP. Xem [docs/HOMEWORK.md](docs/HOMEWORK.md).
+Mỗi lượt chỉ có 12 giây và mọi người chơi chung một server, nên **trận đấu không được đứng lại vì bất cứ ai**. Vòng lặp chính không bao giờ chờ ai; việc nào phải chờ thì đưa ra ngoài: băm mật khẩu ở luồng phụ, còn hồ sơ, khán đài, mã hóa kế hoạch, tìm server và kho báo cáo là năm dịch vụ chạy kèm. Cách giải cho từng tình huống: [docs/NETWORKING.md](docs/NETWORKING.md).
 
 ## 1. Chạy thử
 
@@ -146,7 +146,7 @@ docs/           tài liệu
 | [Slide thuyết trình](docs/slides/PhiDoiKhongGian.pptx) | 17 trang PowerPoint, lời nói nằm trong phần ghi chú; có [bản PDF](docs/slides/PhiDoiKhongGian.pdf) |
 | [Kịch bản thuyết trình](docs/slides/script.md) | Ai nói trang nào, lời nói từng trang, demo trực tiếp 4 phút, câu hỏi dự kiến |
 | [PROTOCOL.md](docs/PROTOCOL.md) | Đặc tả giao thức của server game |
-| [HOMEWORK.md](docs/HOMEWORK.md) | Kiến thức HW5 – HW8 nằm ở đâu và cách thử từng phần |
+| [NETWORKING.md](docs/NETWORKING.md) | Điều gì có thể làm trận đấu đứng lại, cách giải từng tình huống và cách tự thử |
 | [docs/services/](docs/services/) | Giao thức và thiết kế của từng dịch vụ |
 | [BALANCE.md](docs/BALANCE.md) | Số liệu mô phỏng đằng sau giá và sát thương |
 | [DEMO.md](docs/DEMO.md) | Kịch bản demo từng bước |

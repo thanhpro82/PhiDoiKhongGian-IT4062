@@ -4,7 +4,7 @@
 #include "compat.h"
 
 /*
- * GIAO THUC MA HOA / GIAI MA TEP (HW6 Bai 1, HW7 Bai 1), dung chung cho client va ca hai mo hinh server cua VAULT
+ * GIAO THUC MA HOA / GIAI MA TEP, dung chung cho client va ca hai mo hinh server cua VAULT
  *
  *   Khung:  Opcode (1 byte) | Length (2 byte, thu tu byte mang) | Payload (Length byte)
  *

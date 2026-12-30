@@ -54,7 +54,7 @@ static int finish_migration(GameServer *gs, int pending) {
  * Moi dong co the la:
  *   13 cot: dinh dang hien tai, hai cot cuoi la `status locked_until` (Status 0 = khoa, 1 = hoat dong);
  *   11 cot: ban cu, chua co trang thai;
- *    3 cot: `UserID Password Status` dung nhu de bai HW5, phi thuyen lay cau hinh ban dau. Mat khau phai la
+ *    3 cot: `UserID Password Status` (tep viet tay), phi thuyen lay cau hinh ban dau. Mat khau phai la
  *           dang chu: mot dong co san chuoi bam ma chi con 3 cot la dong 13 cot bi cat mat phan sau.
  * Bat ky dong nao sai dinh dang deu lam server dung khoi dong, tranh ghi de mat du lieu.
  */
@@ -176,7 +176,7 @@ static int auth_valid_password(const char *s) {
     return 1;
 }
 
-/* === KHOA TAI KHOAN (HW5: sai qua 3 lan -> khoa; Issue #16: tu mo sau ACCOUNT_LOCK_SECONDS) === */
+/* === KHOA TAI KHOAN (sai qua 3 lan -> khoa; Issue #16: tu mo sau ACCOUNT_LOCK_SECONDS) === */
 
 /* So giay con bi khoa: 0 = dang hoat dong, -1 = khoa han */
 static long long lock_remaining(const User *u) {

@@ -1,12 +1,12 @@
-# BEACON: phân giải tên miền và tìm server trong mạng LAN
+# BEACON: tìm server trong mạng LAN và phân giải tên miền
 
-Vận dụng **HW8 bài 2**: UDP, vào/ra điều khiển bởi tín hiệu (SIGIO), phân giải tên miền.
+Người chơi vào phòng máy và muốn biết ngay server nào đang mở, kể cả khi BEACON đang bận chờ DNS cho người khác. Vì vậy dịch vụ này dùng UDP với vào/ra điều khiển bằng tín hiệu (SIGIO): kernel báo khi có gói tới, câu hỏi gấp được trả lời ngay.
 Mã nguồn: `src/services/beacon.c` (dịch vụ), `src/client/beacon_menu.c` (client), `common/beacon.h` (giao thức).
 
 ## 1. Việc của BEACON trong game
 
-- **Danh bạ mạng:** gửi một tên miền hoặc một địa chỉ IP, nhận kết quả phân giải đúng như đề bài.
 - **Đèn hiệu:** người chơi không cần biết địa chỉ server. Client phát quảng bá `DISCOVER` ra mạng LAN, mỗi server đáp lại cổng game, số phi công và số trận đang đấu.
+- **Danh bạ mạng:** gửi một tên miền hoặc một địa chỉ IP, nhận kết quả phân giải theo chiều ngược lại.
 
 Cổng UDP mặc định là cổng game + 4 (5504). Trên Linux, BEACON là một tiến trình con của server game; trên Windows là một luồng.
 
@@ -27,7 +27,7 @@ Mỗi câu hỏi và mỗi câu trả lời là một datagram văn bản. Các 
 | `hello world`, datagram rỗng | không trả lời |
 
 - **Địa chỉ hay tên?** Chuỗi chỉ gồm chữ số và dấu chấm là địa chỉ, phải có đúng bốn nhóm thập phân từ 0 đến 255. Mọi chuỗi khác là tên miền.
-- **`#<số>` ở đầu** là tùy chọn, được chép nguyên văn vào câu trả lời. Client của nhóm dùng nó để không nhận nhầm câu trả lời đến muộn của câu hỏi trước. Bỏ nó đi thì còn đúng HW8.2, nên client lạ như `nc -u` dùng được ngay, có hay không có ký tự xuống dòng ở cuối.
+- **`#<số>` ở đầu** là tùy chọn, được chép nguyên văn vào câu trả lời. Client của nhóm dùng nó để không nhận nhầm câu trả lời đến muộn của câu hỏi trước. Không có nó thì câu hỏi chỉ là cái tên hoặc địa chỉ, nên client lạ như `nc -u` dùng được ngay, có hay không có ký tự xuống dòng ở cuối.
 
 ## 3. Mô hình server
 

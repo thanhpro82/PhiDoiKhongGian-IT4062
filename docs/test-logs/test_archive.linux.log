@@ -1,6 +1,6 @@
-# Run at 2026-12-30T00:04:57 on Linux 6.6.87.2-microsoft-standard-WSL2 (x86_64), Python 3.12.3
-# Suite: ARCHIVE service: reliable file transfer over UDP (HW5.2)
-# Result: PASSED in 27.3s
+# Run at 2026-12-30T03:49:04 on Linux 6.6.87.2-microsoft-standard-WSL2 (x86_64), Python 3.12.3
+# Suite: ARCHIVE service: reliable file transfer over UDP
+# Result: PASSED in 15.7s
 
 --- engine
 1 ms, no limit             5242880 bytes in    71 ms,    0 of 4370 blocks sent again
@@ -35,34 +35,34 @@ OK  a 1 MB download takes no notice of a game server that hangs; uploads give up
 OK  without a game server uploads are refused at once
 --- lost_1
 1% lost, 0.2% repeated, 0.1% damaged, 0.5% late; every copy is identical:
-    0 bytes: up 0.02 s, down 0.02 s
-    1 bytes: up 0.01 s, down 0.04 s
-    1199 bytes: up 0.71 s, down 0.07 s, up sent again: 2 khoi bi mat
-    1200 bytes: up 0.02 s, down 0.01 s
-    1201 bytes: up 0.03 s, down 0.07 s
-    1048576 bytes: up 0.64 s, down 0.59 s, up sent again: 36 khoi bi mat
-    5242880 bytes: up 2.82 s, down 2.19 s, up sent again: 94 khoi bi mat
+    0 bytes: up 0.77 s, down 0.20 s, up sent again: 1 khoi bi mat
+    1 bytes: up 0.02 s, down 0.01 s
+    1199 bytes: up 0.02 s, down 0.01 s
+    1200 bytes: up 0.02 s, down 0.00 s
+    1201 bytes: up 0.22 s, down 0.01 s
+    1048576 bytes: up 0.28 s, down 0.32 s, up sent again: 19 khoi bi mat
+    5242880 bytes: up 1.65 s, down 1.18 s, up sent again: 62 khoi bi mat
 --- lost_5
 5% lost, 1.2% repeated, 0.5% damaged, 2.5% late; every copy is identical:
-    0 bytes: up 0.79 s, down 0.02 s
-    1 bytes: up 0.02 s, down 0.01 s
-    1199 bytes: up 0.13 s, down 0.01 s, up sent again: 1 khoi bi mat
-    1200 bytes: up 0.10 s, down 0.03 s
-    1201 bytes: up 0.12 s, down 0.00 s
-    1048576 bytes: up 0.84 s, down 0.84 s, up sent again: 52 khoi bi mat
-    5242880 bytes: up 4.12 s, down 3.83 s, up sent again: 431 khoi bi mat
+    0 bytes: up 0.40 s, down 0.00 s
+    1 bytes: up 0.01 s, down 0.01 s
+    1199 bytes: up 0.06 s, down 0.21 s, up sent again: 1 khoi bi mat
+    1200 bytes: up 0.01 s, down 0.20 s
+    1201 bytes: up 0.02 s, down 0.01 s
+    1048576 bytes: up 0.62 s, down 0.53 s, up sent again: 100 khoi bi mat
+    5242880 bytes: up 2.17 s, down 2.95 s, up sent again: 400 khoi bi mat
 --- lost_20
 20% lost, 5.0% repeated, 2.0% damaged, 10.0% late; every copy is identical:
-    0 bytes: up 2.95 s, down 0.25 s, up sent again: 4 khoi bi mat
-    1 bytes: up 0.23 s, down 0.21 s
-    1199 bytes: up 0.04 s, down 0.21 s
-    1200 bytes: up 0.46 s, down 0.93 s
-    1201 bytes: up 0.28 s, down 0.96 s
-    1048576 bytes: up 2.08 s, down 1.07 s, up sent again: 378 khoi bi mat
-    5242880 bytes: up 7.91 s, down 2.47 s, up sent again: 1819 khoi bi mat
+    0 bytes: up 1.36 s, down 1.63 s, up sent again: 2 khoi bi mat
+    1 bytes: up 0.93 s, down 0.20 s, up sent again: 2 khoi bi mat
+    1199 bytes: up 0.17 s, down 0.07 s, up sent again: 2 khoi bi mat
+    1200 bytes: up 4.86 s, down 0.20 s, up sent again: 1 khoi bi mat
+    1201 bytes: up 0.27 s, down 0.36 s, up sent again: 1 khoi bi mat
+    1048576 bytes: up 0.32 s, down 0.81 s, up sent again: 343 khoi bi mat
+    5242880 bytes: up 6.56 s, down 3.12 s, up sent again: 1797 khoi bi mat
 --- crowd
-OK  30 uploads and 30 downloads at the same time, every copy identical, 2.8 s
-OK  one client on loopback, 5 MB: upload 4 MB/s, download 8 MB/s
+OK  30 uploads and 30 downloads at the same time, every copy identical, 2.6 s
+OK  one client on loopback, 5 MB: upload 8 MB/s, download 12 MB/s
 --- fuzz
 OK  8000 fuzzed packets: still serving, 0 KB more memory, 0 more open files, 0 unfinished uploads
 --- vanished
@@ -78,7 +78,7 @@ OK  Enter cancels a running transfer in both directions
 --- restart
 OK  a restarted service ends old sessions at once and removes their files
 OK  download: the client notices the restart after 0.8 s
-OK  upload: the client notices the restart after 0.1 s
+OK  upload: the client notices the restart after 0.3 s
 --- plans
 OK  a plan is encrypted, shared, downloaded and readable only with the right key
 

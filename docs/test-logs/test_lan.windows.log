@@ -1,5 +1,5 @@
-# Run at 2026-12-30T07:09:34 on Windows 11 (AMD64), Python 3.13.11
+# Run at 2026-12-30T10:53:19 on Windows 11 (AMD64), Python 3.13.11
 # Suite: Two computers simulated with network namespaces (#15)
-# Result: SKIPPED in 2.0s
+# Result: SKIPPED in 2.4s
 
 network namespaces exist only on Linux

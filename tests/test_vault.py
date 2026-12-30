@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""VAULT service: Caesar cipher over Opcode/Length/Payload, once with threads (HW6.1) and once with poll() (HW7.1).
+"""VAULT service: Caesar cipher over Opcode/Length/Payload, once with threads and once with poll().
 
-Every part runs against both engines. The protocol is spoken here by a second client that was written from the homework
-text alone and shares no code with ./client.
+Every part runs against both engines. The protocol is spoken here by a second client that was written
+separately and shares no code with ./client.
 """
 
 from concurrent.futures import ThreadPoolExecutor
@@ -31,7 +31,7 @@ LINGER = 5.0                        # seconds the server keeps listening to a re
 WINDOWS = os.name == "nt"
 
 
-# --------------------------------------------------------------------------- a client written from the homework text
+# --------------------------------------------------------------------------- an independent client
 
 def frame(opcode, payload=b""):
     return struct.pack("!BH", opcode, len(payload)) + payload

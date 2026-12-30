@@ -1,6 +1,6 @@
-# Run at 2026-12-30T00:04:57 on Linux 6.6.87.2-microsoft-standard-WSL2 (x86_64), Python 3.12.3
-# Suite: OBSERVER service: live viewers with select (HW7.2)
-# Result: PASSED in 26.1s
+# Run at 2026-12-30T03:49:04 on Linux 6.6.87.2-microsoft-standard-WSL2 (x86_64), Python 3.12.3
+# Suite: OBSERVER service: live viewers in one select() loop
+# Result: PASSED in 16.5s
 
 --- matches
 [PASS] 1v1 and 2v2 at once: 34 lines, complete, in order and equal for every viewer
@@ -18,9 +18,9 @@
 [PASS] 100 viewers and no more, 32 of them from one computer; silent visitors give way; 32 password checks at a time
 [PASS] Descriptors beyond FD_SETSIZE are refused, the 5 others are served
 --- deaf
-[PASS] A viewer that never reads is dropped after 2.0 s; the others got 175 lines each, the slowest after 74 ms
+[PASS] A viewer that never reads is dropped after 1.9 s; the others got 175 lines each, the slowest after 17 ms
 --- logins
-[PASS] 20 logins at once took 11.4 s; meanwhile 411 turns reached a viewer, the slowest after 118 ms
+[PASS] 20 logins at once took 7.9 s; meanwhile 342 turns reached a viewer, the slowest after 22 ms
 --- menu
 [PASS] The menu: login, list, live view in words with both squads, logout, back
 

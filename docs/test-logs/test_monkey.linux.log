@@ -1,10 +1,10 @@
-# Run at 2026-12-30T00:04:57 on Linux 6.6.87.2-microsoft-standard-WSL2 (x86_64), Python 3.12.3
+# Run at 2026-12-30T03:49:04 on Linux 6.6.87.2-microsoft-standard-WSL2 (x86_64), Python 3.12.3
 # Suite: Random play checked by an independent model
-# Result: PASSED in 40.9s
+# Result: PASSED in 23.3s
 
 --- first
-seed 1: 13117 commands, 13 matches {'1v1': 6, '2v2': 4, '3v3': 3} {'SURRENDER': 5, 'VICTORY': 3, 'FORFEIT': 4, 'CANCELLED': 1}, 300 events, 26 turns lost by absent pilots, 10 sessions resumed
+seed 1: 25082 commands, 23 matches {'3v3': 9, '2v2': 11, '1v1': 3} {'SURRENDER': 8, 'VICTORY': 10, 'FORFEIT': 2, 'CANCELLED': 3}, 520 events, 46 turns lost by absent pilots, 23 sessions resumed
 --- second
-seed 2: 29341 commands, 29 matches {'1v1': 7, '2v2': 19, '3v3': 3} {'VICTORY': 14, 'SURRENDER': 9, 'FORFEIT': 4, 'CANCELLED': 2}, 446 events, 5 turns lost by absent pilots, 33 sessions resumed
+seed 2: 26825 commands, 25 matches {'1v1': 15, '2v2': 7, '3v3': 3} {'FORFEIT': 7, 'VICTORY': 14, 'SURRENDER': 3, 'CANCELLED': 1}, 364 events, 8 turns lost by absent pilots, 26 sessions resumed
 
 Random play agreed with the independent model.

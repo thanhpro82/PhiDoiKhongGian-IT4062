@@ -6,9 +6,9 @@
 /*
  * DICH VU VAULT, phan chung cua hai mo hinh server
  *
- * vault_job_* lam cac buoc B3 - B5 cua bai cho mot tep: luu vao tep tam, ma hoa / giai ma, doc ket qua, xoa. Hai
- * engine chi con khac nhau o cach cho mang: vault_threads.c (HW6: moi khach mot luong, goi ham bi chan) va
- * vault_poll.c (HW7: mot luong, moi khach mot may trang thai).
+ * vault_job_* lam tron viec cho mot tep: luu vao tep tam, ma hoa / giai ma, doc ket qua, xoa. Hai
+ * engine chi con khac nhau o cach cho mang: vault_threads.c (moi khach mot luong, goi ham bi chan) va
+ * vault_poll.c (mot luong, moi khach mot may trang thai).
  *
  * TU CHOI: tra loi Opcode 3 roi close() ngay la SAI. Neu client con dang gui, du lieu chua doc lam close() gui RST va
  * RST xoa luon khung bao loi trong bo dem cua client. Vi vay ca hai engine deu: gui Opcode 3, dong chieu gui

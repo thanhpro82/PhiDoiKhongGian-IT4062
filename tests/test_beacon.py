@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""BEACON: names and addresses over UDP (HW8.2), and finding game servers on the LAN.
+"""BEACON: names and addresses over UDP, and finding game servers on the LAN.
 
 Nothing here needs the Internet. On Linux the parts about DNS and about several computers run in a private
 namespace with its own DNS server; where namespaces are not allowed they are skipped.
@@ -91,7 +91,7 @@ def beacon(**where):
 # --------------------------------------------------------------------------- names and addresses
 
 def forward(name):
-    """What the resolver of this machine says, in the words of the homework."""
+    """What the resolver of this machine says, in the words of BEACON."""
     try:
         addresses = list(dict.fromkeys(socket.gethostbyname_ex(name.encode())[2]))
     except OSError:
@@ -537,8 +537,10 @@ def client():
         shown = menu(port, "localhost", "  259.12.34.12 ", "hello world", "x" * 300, "aznsc.invalid")
         assert shown[:2] == [local, BAD_ADDRESS], shown
         assert all(text.startswith("[!] Chi gom chu cai") for text in shown[2:4]), shown
-        assert shown[4:] == [forward("aznsc.invalid"), ""], shown
-        print("[PASS] The menu asks until an empty line and shows the answers of the homework")
+        # The DNS of this machine may need more than a second: then the client says so and asks again
+        answer = [line for line in shown[4].split("\n") if not line.startswith("(Chua co tra loi, hoi lai lan ")]
+        assert ["\n".join(answer), *shown[5:]] == [forward("aznsc.invalid"), ""], shown
+        print("[PASS] The menu asks until an empty line and shows every kind of answer")
 
         relay = Relay(port, lost_questions={1}, lost_answers={1})
         shown = menu(relay.port, "localhost", "1.2.3")

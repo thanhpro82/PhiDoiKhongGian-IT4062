@@ -1,12 +1,12 @@
-# OBSERVER – xem trực tiếp mọi trận đấu (HW7 – Bài 2, HW5 – Bài 1)
+# OBSERVER – khán đài xem trực tiếp mọi trận đấu (TCP, một vòng `select()`)
 
 OBSERVER là khán đài của trò chơi: ai có tài khoản cũng đăng nhập được vào cổng riêng này (cổng game + 2) để xem các trận đang diễn ra và theo dõi từng phát bắn, không cần ở trong đội nào. Dù có bao nhiêu khán giả, server game cũng chỉ phải gửi diễn biến cho một kết nối.
 
-| Bài tập | Kiến thức | Nằm ở đâu |
+| Khán đài cần | OBSERVER làm thế nào | Nằm ở đâu |
 |---|---|---|
-| HW7 bài 2 | một luồng phục vụ nhiều client bằng `select()`, đăng nhập / đăng xuất | `src/services/observer.c` |
-| HW5 bài 1 | một tài khoản mở nhiều cửa sổ; sai **quá** 3 lần thì khóa | server game phán xét qua lệnh `AUTH`, OBSERVER chuyển lại nguyên câu trả lời |
-| HW8 bài 1 | socket non-blocking, vòng đệm, `readv()` / `writev()` | dùng lại `src/server/net.c` và `common/link.c` |
+| Đông người xem mà trận đấu không chậm đi | Một luồng, một vòng `select()` phát lại cho mọi khán giả | `src/services/observer.c` |
+| Xem ở nhiều cửa sổ bằng một tài khoản; sai mật khẩu **quá** 3 lần thì khóa | Server game phán xét qua lệnh `AUTH`, OBSERVER chuyển lại nguyên câu trả lời | `src/services/observer.c`, `src/server/auth.c` |
+| Khán giả mạng chậm không làm người khác chờ | Socket non-blocking, vòng đệm riêng, `readv()` / `writev()` | dùng lại `src/server/net.c` và `common/link.c` |
 
 ## 1. Giao thức
 

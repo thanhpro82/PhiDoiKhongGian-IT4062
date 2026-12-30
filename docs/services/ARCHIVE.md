@@ -1,7 +1,7 @@
-# ARCHIVE – kho tệp của phi đội, truyền tin cậy trên UDP (HW5 – Bài 2)
+# ARCHIVE – kho tệp của phi đội, truyền tin cậy trên UDP
 
 ARCHIVE giữ hai loại tệp: **báo cáo trận đấu** `battles/<số trận>.log` (game ghi khi trận kết thúc, ai cũng tải được) và **tệp phi công chia sẻ** `shared/<phi công>/<tên>`, ví dụ kế hoạch tác chiến đã mã hóa qua VAULT.
-Đề bài yêu cầu thiết kế giao thức upload/download khi *phải* dùng UDP. UDP có thể làm mất, lặp, đảo thứ tự gói và không biết bên kia còn sống hay không, nên giao thức **STP** dưới đây tự làm những việc đó.
+Tệp tới 5 MB không được chen vào đường đi của lệnh bắn, nên chúng có đường riêng trên UDP. UDP có thể làm mất, lặp, đảo thứ tự gói và không biết bên kia còn sống hay không, nên giao thức **STP** do nhóm thiết kế dưới đây tự lo những việc đó.
 Mã nguồn: `common/stp.h/.c` (bên gửi và bên nhận, hai phía dùng chung, không đụng tới socket và đồng hồ), `src/services/archive.c`, `src/client/archive_menu.c`.
 
 ## 1. Khuôn dạng gói

@@ -1,6 +1,6 @@
-# Run at 2026-12-30T07:09:34 on Windows 11 (AMD64), Python 3.13.11
-# Suite: PORTAL service: fork per visitor, login windows (HW5.1, HW6.2)
-# Result: PASSED in 13.4s
+# Run at 2026-12-30T10:53:19 on Windows 11 (AMD64), Python 3.13.11
+# Suite: PORTAL service: one process per window, one account in many windows
+# Result: PASSED in 20.7s
 
 --- accounts
 [PASS] One account in many windows, one account per window; LOGOUT frees the window

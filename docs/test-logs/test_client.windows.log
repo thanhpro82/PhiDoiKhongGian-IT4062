@@ -1,6 +1,6 @@
-# Run at 2026-12-30T07:09:34 on Windows 11 (AMD64), Python 3.13.11
-# Suite: CLI client: menus, tables, automatic reconnection (#4, #15, HW8.1)
-# Result: PASSED in 18.6s
+# Run at 2026-12-30T10:53:19 on Windows 11 (AMD64), Python 3.13.11
+# Suite: CLI client: menus, tables, automatic reconnection (#4, #15)
+# Result: PASSED in 26.6s
 
 --- basics
 [PASS] 1. A host name, the menu and the login
@@ -8,12 +8,12 @@
 [PASS] 3. The quiz, checked arguments and the confirmation before a surrender
 [PASS] 4. Wrong choices are refused, however many; 0 ends the program
 --- battle
-[PASS] 1. Quick fire (HW8.1), defend, pass and attack; each carries the number of its turn
+[PASS] 1. Quick fire, defend, pass and attack; each carries the number of its turn
 [PASS] 2. Battle log, result, statistics, leaderboard and history as tables, in local time
 [PASS] 3. A rematch is one choice
 --- services
 [PASS] 1. A service that is not running is reported
-[PASS] 2. The decoder splits every example of the homework until an empty line
+[PASS] 2. The decoder splits every example until an empty line
 [PASS] 3. Every running service is found through SERVICES and its menu returns
 --- reconnect
 [PASS] 1. At the menu: a guest is connected again, a pilot gets the seat and the squad back
@@ -26,7 +26,7 @@
 [PASS] 2. The turn number is right again and the match goes on
 [PASS] 3. A result that was missed is shown after the return
 --- silence
-[PASS] 1. Silence is noticed after 2.5 s and the seat is taken back
+[PASS] 1. Silence is noticed after 2.1 s and the seat is taken back
 [PASS] 2. A purchase that vanished on the way is reported and not repeated
 [PASS] 3. A result that was sent into the dead line is shown too
 --- limit

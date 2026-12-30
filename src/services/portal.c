@@ -1,5 +1,5 @@
 /*
- * PORTAL: cong thong tin phi cong (TCP; HW5 bai 1 va HW6 bai 2)
+ * PORTAL: cong thong tin phi cong (TCP), moi cua so mot tien trinh
  *
  * Mot tai khoan chi co MOT phien choi tren server game, nhung duoc mo ho so, bang xep hang va lich su tran dau o nhieu
  * cua so cung luc. Moi ket noi toi day la mot cua so va giu dung mot tai khoan.

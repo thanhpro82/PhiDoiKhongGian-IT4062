@@ -1,6 +1,6 @@
-# Run at 2026-12-30T00:04:57 on Linux 6.6.87.2-microsoft-standard-WSL2 (x86_64), Python 3.12.3
-# Suite: CLI client: menus, tables, automatic reconnection (#4, #15, HW8.1)
-# Result: PASSED in 16.4s
+# Run at 2026-12-30T03:49:04 on Linux 6.6.87.2-microsoft-standard-WSL2 (x86_64), Python 3.12.3
+# Suite: CLI client: menus, tables, automatic reconnection (#4, #15)
+# Result: PASSED in 13.5s
 
 --- basics
 [PASS] 1. A host name, the menu and the login
@@ -8,12 +8,12 @@
 [PASS] 3. The quiz, checked arguments and the confirmation before a surrender
 [PASS] 4. Wrong choices are refused, however many; 0 ends the program
 --- battle
-[PASS] 1. Quick fire (HW8.1), defend, pass and attack; each carries the number of its turn
+[PASS] 1. Quick fire, defend, pass and attack; each carries the number of its turn
 [PASS] 2. Battle log, result, statistics, leaderboard and history as tables, in local time
 [PASS] 3. A rematch is one choice
 --- services
 [PASS] 1. A service that is not running is reported
-[PASS] 2. The decoder splits every example of the homework until an empty line
+[PASS] 2. The decoder splits every example until an empty line
 [PASS] 3. Every running service is found through SERVICES and its menu returns
 --- reconnect
 [PASS] 1. At the menu: a guest is connected again, a pilot gets the seat and the squad back

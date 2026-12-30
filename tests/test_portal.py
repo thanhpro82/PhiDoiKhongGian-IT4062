@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""PORTAL service: one process per visitor, one account open in many windows (HW5.1, HW6.2)."""
+"""PORTAL service: one process per visitor, one account open in many windows."""
 
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager

@@ -5,7 +5,7 @@
 #include "protocol.h"
 
 /*
- * NHOM LUONG TINH MAT KHAU (HW6: lap trinh da luong)
+ * NHOM LUONG TINH MAT KHAU, de vong lap cua tran dau khong phai dung lai cho
  *
  * PBKDF2 mat vai tram ms moi lan. Neu chay ngay trong vong poll(), moi lan co nguoi dang nhap ca server
  * se dung hinh. Vi vay luong chinh chi xep viec vao hang doi (mutex + semaphore), AUTH_WORKERS luong tinh,

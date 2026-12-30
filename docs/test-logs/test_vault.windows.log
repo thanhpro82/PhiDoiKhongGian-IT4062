@@ -1,6 +1,6 @@
-# Run at 2026-12-30T07:09:34 on Windows 11 (AMD64), Python 3.13.11
-# Suite: VAULT service: Caesar cipher over Opcode/Length/Payload (HW6.1, HW7.1)
-# Result: PASSED in 15.2s
+# Run at 2026-12-30T10:53:19 on Windows 11 (AMD64), Python 3.13.11
+# Suite: VAULT service: plans encrypted with threads and with poll()
+# Result: PASSED in 15.9s
 
 --- exchange threads
 [PASS] Known vectors, every byte value, keys of any size, files from 0 bytes to 5 MB, 50000 tiny frames
@@ -38,10 +38,10 @@
 [PASS] Whoever does nothing for 2 s loses the connection, a slow but busy client does not
 --- fairness threads
 [PASS] Waiting two seconds for slow clients costs 0 ms of processor time
-[PASS] A small file takes 10.5 ms (worst 128 ms) while the server works on 16 MB for 128 ms
+[PASS] A small file takes 4.4 ms (worst 28 ms) while the server works on 16 MB for 73 ms
 --- fairness poll
 [PASS] Waiting two seconds for slow clients costs 0 ms of processor time
-[PASS] A small file takes 6.7 ms (worst 156 ms) while the server works on 16 MB for 479 ms
+[PASS] A small file takes 3.6 ms (worst 65 ms) while the server works on 16 MB for 159 ms
 --- menu threads
 [PASS] Encrypt, decrypt with the suggested names, transform a file in place, ask before replacing a file
 [PASS] Clear messages; a failed transfer changes nothing; an early answer causes no deadlock

@@ -4,7 +4,7 @@
 #include "models.h"
 
 /*
- * TANG MANG CUA SERVER GAME (non-blocking, HW8)
+ * TANG MANG CUA SERVER GAME (non-blocking: khong ham nao cho mot client)
  *
  * Moi client co hai vong dem (ring buffer):
  *   in  : mot lan readv() do du lieu vao toi da 2 doan trong cua vong dem;

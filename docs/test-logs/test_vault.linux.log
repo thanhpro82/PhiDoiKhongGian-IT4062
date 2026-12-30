@@ -1,6 +1,6 @@
-# Run at 2026-12-30T00:04:57 on Linux 6.6.87.2-microsoft-standard-WSL2 (x86_64), Python 3.12.3
-# Suite: VAULT service: Caesar cipher over Opcode/Length/Payload (HW6.1, HW7.1)
-# Result: PASSED in 21.5s
+# Run at 2026-12-30T03:49:04 on Linux 6.6.87.2-microsoft-standard-WSL2 (x86_64), Python 3.12.3
+# Suite: VAULT service: plans encrypted with threads and with poll()
+# Result: PASSED in 10.0s
 
 --- exchange threads
 [PASS] Known vectors, every byte value, keys of any size, files from 0 bytes to 5 MB, 50000 tiny frames
@@ -25,7 +25,7 @@
 --- crowd poll
 [PASS] Client 33, and client 17 of one address, are refused; the others keep their files; a free place is given away again
 [PASS] 192 connections of one machine do not keep another one waiting
-[PASS] 104 silent connections cost at most 64 descriptors and 0 threads
+[PASS] 104 silent connections cost at most 63 descriptors and 0 threads
 --- vanishing threads
 [PASS] 144 clients vanished at 6 stages; (descriptors, threads) before (4, 1), after (4, 1)
 [PASS] kill -9 in the middle of nine transfers leaves nothing in data/vault
@@ -38,10 +38,10 @@
 [PASS] Whoever does nothing for 2 s loses the connection, a slow but busy client does not
 --- fairness threads
 [PASS] Waiting two seconds for slow clients costs 0 ms of processor time
-[PASS] A small file takes 10.7 ms (worst 92 ms) while the server works on 16 MB for 581 ms
+[PASS] A small file takes 4.3 ms (worst 22 ms) while the server works on 16 MB for 223 ms
 --- fairness poll
 [PASS] Waiting two seconds for slow clients costs 0 ms of processor time
-[PASS] A small file takes 2.4 ms (worst 81 ms) while the server works on 16 MB for 717 ms
+[PASS] A small file takes 1.8 ms (worst 28 ms) while the server works on 16 MB for 304 ms
 --- menu threads
 [PASS] Encrypt, decrypt with the suggested names, transform a file in place, ask before replacing a file
 [PASS] Clear messages; a failed transfer changes nothing; an early answer causes no deadlock

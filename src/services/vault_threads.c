@@ -1,5 +1,5 @@
 /*
- * VAULT, mo hinh DA LUONG (HW6 Bai 1): luong chinh chi accept(), moi khach mot luong rieng.
+ * VAULT, mo hinh DA LUONG: luong chinh chi accept(), moi khach mot luong rieng.
  *
  * Moi luong lam viec tuan tu voi socket blocking: nhan het tep, ma hoa, gui ket qua, roi cho tep ke tiep. Trang thai
  * cua khach chinh la vi tri dang chay trong ma nguon; khach cham chi lam luong cua no phai cho.

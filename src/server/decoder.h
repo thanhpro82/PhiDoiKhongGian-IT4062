@@ -4,7 +4,7 @@
 #include "models.h"
 
 /*
- * BO GIAI MA TIN HIEU (HW8 Bai 1): tach mot xau thanh phan chu so va phan chu cai, giu nguyen thu tu.
+ * BO GIAI MA TIN HIEU: tach mot xau thanh phan chu so va phan chu cai, giu nguyen thu tu.
  * Lenh DECODE tra ca hai phan bang mot lan writev(); lenh FIRE dung cung ham tach de doc ma ban nhanh.
  */
 

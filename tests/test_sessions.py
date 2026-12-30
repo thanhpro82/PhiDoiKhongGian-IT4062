@@ -93,8 +93,8 @@ def lobby():
             a.close()
 
 
-def homework_accounts():
-    """A file with rows "UserID Password Status" (HW5.1) is accepted as it is and upgraded in place."""
+def three_columns():
+    """A file written by hand with rows "UserID Password Status" is accepted as it is and upgraded in place."""
     with workspace("ann pw 1\nbob pw 0\n") as root:
         db = root / "data/accounts.txt"
         with game_server(root) as port:
@@ -113,7 +113,7 @@ def homework_accounts():
         with game_server(root) as port:
             expect(TestClient("bob", port), "LOGIN bob pw", 200)
 
-        # A row of the full format that lost its end is damage, not homework format: nothing is guessed or rewritten
+        # A row of the full format that lost its end is damage, not the short format: nothing is guessed or rewritten
         broken = db.read_text().replace(" ".join(rows["ann"]), " ".join(rows["ann"][:2] + ["1"]))
         db.write_text(broken)
         refused = subprocess.run([str(SERVER_BIN), str(free_port()), "--services", "off"], cwd=root, capture_output=True,
@@ -186,6 +186,6 @@ def questions_of_services():
 
 
 if __name__ == "__main__":
-    run_parts(__file__, {"lobby": lobby, "homework_accounts": homework_accounts,
+    run_parts(__file__, {"lobby": lobby, "three_columns": three_columns,
                          "questions_of_services": questions_of_services},
               "Session, authentication and lobby checks passed.")

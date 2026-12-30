@@ -1,10 +1,10 @@
-# Run at 2026-12-30T07:09:34 on Windows 11 (AMD64), Python 3.13.11
+# Run at 2026-12-30T10:53:19 on Windows 11 (AMD64), Python 3.13.11
 # Suite: Web interface in a real browser (#12, #14)
-# Result: PASSED in 43.7s
+# Result: PASSED in 35.1s
 
-tabs: passed (12.1s)
-clock: passed (25.6s)
-duel: passed (26.6s)
-recovery: passed (31.3s)
-squads: passed (41.6s)
+tabs: passed (10.0s)
+duel: passed (18.6s)
+recovery: passed (24.6s)
+clock: passed (25.2s)
+squads: passed (33.6s)
 Browser tests passed: C:/Program Files/Google/Chrome/Application/chrome.exe

@@ -1,6 +1,6 @@
-# Run at 2026-12-30T00:04:57 on Linux 6.6.87.2-microsoft-standard-WSL2 (x86_64), Python 3.12.3
+# Run at 2026-12-30T03:49:04 on Linux 6.6.87.2-microsoft-standard-WSL2 (x86_64), Python 3.12.3
 # Suite: End-to-end integration, network robustness (#4)
-# Result: PASSED in 66.8s
+# Result: PASSED in 41.9s
 
 --- full-match
 [PASS] A1. 6 pilots registered and logged in
@@ -26,7 +26,7 @@
 [PASS] D4. TEAM_LIST lists all 64 teams (5846 bytes)
 [PASS] D4b. When all places are taken, the oldest abandoned squad makes room
 --- stall
-[PASS] D5a. Slow-reading client: max latency for others 7 ms
-[PASS] D5b. Non-reading client (3232 KB pushed) dropped; server stays responsive
+[PASS] D5a. Slow-reading client: max latency for others 10 ms
+[PASS] D5b. Non-reading client (3180 KB pushed) dropped; server stays responsive
 
 ALL END-TO-END INTEGRATION TESTS PASSED!

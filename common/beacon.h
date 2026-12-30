@@ -6,7 +6,7 @@
 /*
  * GIAO THUC BEACON (UDP): moi cau hoi va moi cau tra loi la mot datagram van ban
  *
- *   [#<so> ]<ten mien hoac dia chi IPv4>   ->   [#<so> ]<ket qua phan giai, dung cac cau cua HW8.2>
+ *   [#<so> ]<ten mien hoac dia chi IPv4>   ->   [#<so> ]<ket qua phan giai>
  *   [#<so> ]DISCOVER                       ->   [#<so> ]SPACE-SQUADRON <cong game> <so nguoi choi> <so tran>
  *
  * "#<so> " la tuy chon va duoc chep lai nguyen van, de nguoi hoi ghep dung cau tra loi khi phai hoi lai.

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-ARCHIVE service: reliable file transfer over UDP (HW5.2).
+ARCHIVE service: reliable file transfer over UDP.
 
 The protocol is spoken here by two implementations: the C client, through a proxy that loses, repeats, delays and damages
 packets, and a small one in Python (archive_tools.py) that can also break every rule on purpose.

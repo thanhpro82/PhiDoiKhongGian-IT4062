@@ -1,5 +1,5 @@
 /*
- * VAULT, mo hinh poll() (HW7 Bai 1): mot luong phuc vu moi khach, moi khach la mot may trang thai.
+ * VAULT, mo hinh poll(): mot luong phuc vu moi khach, moi khach la mot may trang thai.
  *
  *   RECEIVING --het tep--> TRANSFORMING --> SENDING --gui xong--> RECEIVING (tep ke tiep)
  *       +------- loi ----------+---------------+----> REFUSING --> DISCARDING --> ngat

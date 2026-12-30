@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 The CLI client (./client) as a person uses it: every menu entry, readable tables, notifications, and what happens
-when the connection is lost (#4, #15, #18-#20, HW8.1).
+when the connection is lost (#4, #15, #18-#20).
 
 The program runs behind pipes. A small proxy ("Cable") between it and the server records both directions and can be
 cut, silenced or unplugged, so a lost connection is an exact event and not a matter of lucky timing. A scripted
@@ -248,7 +248,7 @@ def battle():
         ann.wait_for("bang MISSILE (Dam 950)")
         acts = [line for line in cable.sent if line.split()[0] in ("FIRE", "DEFEND", "BATTLE_PASS", "ATTACK")]
         assert acts == ["FIRE 1l 1", "DEFEND 3", "DEFEND 5", "BATTLE_PASS 5", "ATTACK bob missile 7"], acts
-        print("[PASS] 1. Quick fire (HW8.1), defend, pass and attack; each carries the number of its turn")
+        print("[PASS] 1. Quick fire, defend, pass and attack; each carries the number of its turn")
 
         def table(*inputs, title):
             ann.send(*inputs)
@@ -309,7 +309,7 @@ def battle():
 
 
 def services():
-    """The entries that open another service, and the decoder of homework 8.1."""
+    """The entries that open another service, and the signal decoder."""
     entries = {"34": "PORTAL", "35": "OBSERVER", "36": "VAULT", "38": "BEACON", "39": "ARCHIVE"}
     with workspace() as root, game_server(root) as port:
         cli = CliClient("127.0.0.1", port)
@@ -330,7 +330,7 @@ def services():
         cli.send("0")
         cli.wait_for("221 ")
         cli.close()
-        print("[PASS] 2. The decoder splits every example of the homework until an empty line")
+        print("[PASS] 2. The decoder splits every example until an empty line")
 
     with workspace() as root, game_server(root, options=("--services", "random")) as port:
         for entry in entries:       # each menu gets the end of the input as its first answer and must return

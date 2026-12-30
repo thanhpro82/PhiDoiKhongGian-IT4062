@@ -1,5 +1,5 @@
 /*
- * DICH VU OBSERVER: xem truc tiep moi tran dau (HW7 bai 2: select(); HW5 bai 1: dang nhap / dang xuat)
+ * DICH VU OBSERVER: khan dai xem truc tiep moi tran dau, mot vong select() cho moi khan gia
  *
  * Mot luong, mot vong select() phuc vu tat ca, nen khong ham nao o day duoc phep cho:
  *   - mot ket noi toi server game (lenh WATCH 1) nhan dien bien cua moi tran, giu cho bang tran dau luon dung;

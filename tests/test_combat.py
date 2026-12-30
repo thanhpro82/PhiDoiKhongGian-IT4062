@@ -104,7 +104,7 @@ def commands():
         expect(bob, "BATTLE_PASS 2", 200)
         print("[PASS] A command carries its turn number: duplicates and late commands are refused for free")
 
-        # Quick fire: weapon letter and ship position in any order (HW7: digits and letters are separated)
+        # Quick fire: weapon letter and ship position in any order (digits and letters are separated)
         for bad, code in (("", 400), ("C", 400), ("1", 400), ("X1", 400), ("CC1", 400), ("C12", 400), ("C-1", 400),
                           ("C3", 404), ("C0", 404)):
             expect(ada, "FIRE " + bad, code)
@@ -115,7 +115,7 @@ def commands():
         expect(ada, "FIRE C1", 409, "da bi ha")
         expect(ada, "BATTLE_PASS", 200)
         expect(ben, "BATTLE_PASS", 200)
-        # The decoder of homework 8.1. One blank ends the word DECODE, every other one belongs to the signal.
+        # The signal decoder. One blank ends the word DECODE, every other one belongs to the signal.
         for signal, answer in (("1ab23c", "200 DECODE 3 3 123abc"), ("123", "200 DECODE 3 0 123"),
                                ("aB", "200 DECODE 0 2 aB"), ("123abc#", "400 Error"), (" 1a", "400 Error"),
                                ("1a ", "400 Error"), ("1 a", "400 Error"), ("", "400 Error")):
