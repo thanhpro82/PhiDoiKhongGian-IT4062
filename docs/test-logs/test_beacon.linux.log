@@ -1,6 +1,6 @@
-# Run at 2026-12-30T03:49:04 on Linux 6.6.87.2-microsoft-standard-WSL2 (x86_64), Python 3.12.3
+# Run at 2026-12-30T04:12:21 on Linux 6.6.87.2-microsoft-standard-WSL2 (x86_64), Python 3.12.3
 # Suite: BEACON service: names and discovery over UDP, driven by SIGIO
-# Result: PASSED in 11.7s
+# Result: PASSED in 10.7s
 
 --- names
 [PASS] Names and addresses, with and without an answer, as the resolver of this machine knows them
@@ -21,10 +21,10 @@
 --- slow_lookups
 [PASS] Every address once, official name and aliases
 [PASS] A long list is cut to one datagram and says so; a name with control characters is no name
-[PASS] DISCOVER during slow lookups: 0.3 ms, at most 23 ms
+[PASS] DISCOVER during slow lookups: 0.3 ms, at most 1 ms
 [PASS] A lookup that is interrupted by many signals still finds its answer
 [PASS] A question repeated while it waits is looked up once and answered once
-[PASS] 200 names from one computer (0.05 s each) keep another computer waiting for 1.7 s, not 10
+[PASS] 200 names from one computer (0.05 s each) keep another computer waiting for 1.6 s, not 10
 [PASS] More questions than the queue holds: the lost ones succeed when repeated
 --- forgotten
 [PASS] Questions older than 10 s are forgotten: 20 slow names block the queue for 10 s, not 20

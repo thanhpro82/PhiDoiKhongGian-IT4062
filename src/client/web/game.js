@@ -509,7 +509,7 @@ function squads() {
 
 function chests() {
     return `<div class="panel wide">${section('chest','Quiz chests')}
-        <p>Answer networking questions to earn coins. Questions rotate without repeats until the tier is exhausted.</p>
+        <p>Add and subtract to earn coins. Questions rotate without repeats until the tier is exhausted.</p>
         ${question ? btn('resume','Resume '+tiers[question.tier][0]+' question','link') : ''}
         <div class="chests">${Object.entries(tiers).map(([key,[name,level,palette]]) =>
             btn('open',`${sprite('crate',palette)}<h3>${name}</h3>${coins(catalog['REWARD_'+key].cost)}<span>${level}</span>`,'crate '+key,key,!!question)
@@ -690,7 +690,7 @@ function inbox() {
 }
 function howTo() {
     dialog('How to play',`<div class="guide">
-        <h3>${icon('chest')} Earn coins</h3><p>Answer the Vietnamese networking quizzes in Chests. Harder chests pay more.</p>
+        <h3>${icon('chest')} Earn coins</h3><p>Open a chest and solve the addition or subtraction inside. Harder chests pay more.</p>
         <h3>${icon('shop')} Equip your ship</h3><p>Buy ammunition, cannons, missiles and armor in the shop. Damage goes to the shield first, then to the armor, then to the hull. Repair the hull after the battle.</p>
         <h3>${icon('squad')} Form a squad</h3><p>Create a squad or ask to join one. Leaders invite pilots, approve requests and challenge rival squads of the same size. Invitations, requests and challenges stay open for ${OFFER_MS/1000} seconds. To play on one computer, sign in with a second account in another tab.</p>
         <h3>${icon('battle')} Win a battle</h3><p>The squads take turns, one pilot at a time. Attack, defend or pass before the clock runs out: a missed turn is lost. Defending raises a shield until your next turn, but not twice in a row. Disable every rival ship to win.</p>

@@ -1,5 +1,5 @@
-# Run at 2026-12-30T10:53:19 on Windows 11 (AMD64), Python 3.13.11
+# Run at 2026-12-30T11:10:32 on Windows 11 (AMD64), Python 3.13.11
 # Suite: The demo script, typed step by step
-# Result: PASSED in 14.2s
+# Result: PASSED in 13.5s
 
 58 steps of docs/DEMO.md behave as described.

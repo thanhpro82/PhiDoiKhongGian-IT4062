@@ -47,7 +47,7 @@ Mời Khải giới thiệu trò chơi.
 
 **Khải** · 0:50
 
-“Phi đội không gian” là trò chơi bắn tàu theo lượt cho nhiều người. Mỗi người có một phi thuyền và một ví coin. Người chơi lập đội tối đa ba người, mở rương và trả lời câu hỏi về lập trình mạng để kiếm coin, mua trang bị, rồi thách đấu đội khác.
+“Phi đội không gian” là trò chơi bắn tàu theo lượt cho nhiều người. Mỗi người có một phi thuyền và một ví coin. Người chơi lập đội tối đa ba người, mở rương và làm phép cộng, trừ để kiếm coin, mua trang bị, rồi thách đấu đội khác.
 
 *(Chỉ cột phải.)* Mọi luật đều nằm ở server, vì client chạy trên máy của người chơi nên không thể tin được. Đội đi trước được chọn ngẫu nhiên, đấu lại thì đổi bên. Mỗi lượt có 12 giây cho một hành động, hết giờ thì server tự chuyển lượt.
 
@@ -177,7 +177,7 @@ Mời Khánh trả lời câu hỏi ở đầu bài bằng số đo.
 
 Để trả lời câu hỏi đó, mỗi bộ kiểm thử khởi động server thật, rồi nói chuyện qua socket thật như một người chơi. Nhóm em cố ý gây sự cố: chia nhỏ lệnh, làm mất 20 phần trăm số gói, rút cáp trong một mạng LAN ảo, và tắt server bằng kill -9 đúng lúc đang ghi tệp.
 
-◇ Luật chơi còn được viết lại độc lập bằng Python. Một chương trình chơi ngẫu nhiên khoảng 99 nghìn lệnh, còn bản viết lại đó tính lại từng lượt, từng phát bắn, kết quả và số coin để so với server.
+◇ Luật chơi còn được viết lại độc lập bằng Python. Một chương trình chơi ngẫu nhiên khoảng 102 nghìn lệnh, còn bản viết lại đó tính lại từng lượt, từng phát bắn, kết quả và số coin để so với server.
 
 *(Chỉ dòng màu đỏ.)* Và đây là câu trả lời. Khi 30 người cùng đăng ký, tức là 30 lần băm mật khẩu, người khác vẫn được trả lời trong chưa đầy 5 mili giây. Trận đấu không đứng lại.
 
@@ -221,7 +221,7 @@ node play.mjs 127.0.0.1 5500 8080                            # cửa sổ lệnh
 Mở <http://127.0.0.1:8080> ở hai cửa sổ trình duyệt đặt cạnh nhau, gọi là W1 và W2:
 
 1. *Register*: W1 là `web1`, W2 là `web2`, mật khẩu `123456`.
-2. W1 nhấn phím `3`, mở rương Gold và trả lời đúng để có 2000 coin (đáp án ở cột cuối của [questions.txt](../../data/questions.txt)). Sau đó nhấn `Esc`: hộp thoại còn mở thì các phím tắt không chạy.
+2. W1 nhấn phím `3`, mở rương Gold và tính đúng để có 2000 coin (đáp án cũng có ở cột cuối của [questions.txt](../../data/questions.txt)). Sau đó nhấn `Esc`: hộp thoại còn mở thì các phím tắt không chạy.
 3. W1, W2 nhấn phím `2`, lập đội `Stars` và `Comets`.
 
 ### Khi trình bày

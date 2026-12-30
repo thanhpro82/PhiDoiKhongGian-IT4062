@@ -289,8 +289,10 @@ def real_game():
             me = Asker(beacon_port)
 
             def seen(players, matches):
-                time.sleep(CARD_LIFE)
-                reply = me.ask("DISCOVER")
+                for _ in range(5):      # "- -": the game of a busy computer took too long to answer, BEACON asks it again
+                    time.sleep(CARD_LIFE)
+                    if not (reply := me.ask("DISCOVER")).endswith(" - -"):
+                        break
                 assert reply == f"SPACE-SQUADRON {port} {players} {matches}", reply
             seen(0, 0)
             ann, bob = sign_in(port, "ann", "bob")

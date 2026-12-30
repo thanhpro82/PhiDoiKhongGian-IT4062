@@ -52,7 +52,7 @@ Thứ tự vào đội cũng là thứ tự đi trong trận, nên T5 phải và
 
 ## 3. Kiếm coin và mua trang bị
 
-Đáp án của câu hỏi nằm ở cột cuối của `data/questions.txt`.
+Câu hỏi trong rương là phép cộng, trừ. Đáp án có sẵn ở cột cuối của `data/questions.txt`; câu có A – D thì gõ chữ cái.
 
 | Bước | Cửa sổ | Gõ | Phải thấy |
 |---|---|---|---|

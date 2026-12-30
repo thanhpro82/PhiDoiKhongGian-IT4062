@@ -1,44 +1,44 @@
 # tier|question|answer
-BRONZE|Giao thuc nao hoat dong o tang giao van va dam bao tin cay? (A. UDP / B. TCP / C. IP / D. ARP)|B
-BRONZE|Cong mac dinh cua giao thuc HTTP la bao nhieu? (Tra loi so)|80
-BRONZE|Dia chi IPv4 co do dai bao nhieu bit? (A. 16 / B. 32 / C. 64 / D. 128)|B
-BRONZE|Ham nao tao socket trong lap trinh mang C? (Tra loi ten ham)|socket
-SILVER|Co che bat tay cua TCP gom may buoc? (A. 2 / B. 3 / C. 4 / D. 5)|B
-SILVER|Ham nao chuyen so nguyen 16-bit tu host byte order sang network byte order? (Tra loi ten ham)|htons
-SILVER|Dia chi loopback cua IPv4 la gi? (Tra loi dang x.x.x.x)|127.0.0.1
-SILVER|Trong mo hinh OSI, tang nao thuc hien dinh tuyen goi tin? (A. Data Link / B. Network / C. Transport / D. Session)|B
-GOLD|Ham I/O multiplexing nao dung mang struct pollfd de giam sat nhieu descriptor? (Tra loi ten ham)|poll
-GOLD|Co che nao trong TCP giup phia gui khong lam tran bo dem phia nhan? (A. Flow control / B. Routing / C. DNS / D. ARP)|A
-GOLD|Flag nao cua fcntl() dat socket vao che do khong chan (non-blocking) tren Linux? (Tra loi ten hang so)|O_NONBLOCK
-GOLD|Tin hieu nao duoc kernel gui toi tien trinh trong che do Signal-driven I/O? (Tra loi ten tin hieu)|SIGIO
-BRONZE|Giao thuc nao thuong duoc dung de phan giai ten mien? (A. DNS / B. TCP / C. HTTP / D. FTP)|A
-BRONZE|Dia chi IPv6 co do dai bao nhieu bit? (Tra loi so)|128
-BRONZE|Ham nao chap nhan ket noi TCP tai server trong C? (Tra loi ten ham)|accept
-BRONZE|Cong mac dinh cua HTTPS la bao nhieu? (Tra loi so)|443
-SILVER|Ham nao gan dia chi IP va cong cuc bo cho socket? (Tra loi ten ham)|bind
-SILVER|Mot header UDP co do dai co dinh bao nhieu byte? (A. 4 / B. 8 / C. 16 / D. 20)|B
-SILVER|Truong nao gioi han so lan goi tin IPv4 co the di qua router? (Tra loi ten viet tat)|TTL
-SILVER|Thu tu byte mang dat byte co trong so lon nhat o dau. Thu tu nay goi la gi? (Tra loi tieng Anh, co dau cach)|big endian
-GOLD|Trong TCP, triet tieu ket noi co trat tu tu phia gui duoc bao bang co nao? (A. SYN / B. RST / C. ACK / D. FIN)|D
-GOLD|Trong TCP, thuat toan nao tang cua so tac nghen theo cap so nhan luc khoi dau? (Tra loi tieng Anh, co dau cach)|slow start
-GOLD|Trong C, ham nao doi chuoi IP thanh dia chi mang va ho tro ca IPv4 va IPv6? (Tra loi ten ham)|inet_pton
-GOLD|Voi poll(), co su kien nao cho biet co the ghi vao descriptor? (A. POLLIN / B. POLLERR / C. POLLOUT / D. POLLNVAL)|C
-
-BRONZE|Giao thuc nao truyen datagram khong can thiet lap ket noi? (A. TCP / B. UDP / C. SSH / D. TLS)|B
-BRONZE|Cong mac dinh cua SSH la bao nhieu? (Tra loi so)|22
-BRONZE|Dia chi MAC Ethernet thuong dai bao nhieu bit? (Tra loi so)|48
-BRONZE|Tang vat ly trong OSI co so thu tu bao nhieu? (Tra loi so)|1
-BRONZE|Ham nao yeu cau ket noi TCP tu client trong C? (Tra loi ten ham)|connect
-BRONZE|Giao thuc nao cap phat dia chi IP tu dong? (A. DHCP / B. FTP / C. SMTP / D. ICMP)|A
-SILVER|Mot subnet IPv4 /24 co bao nhieu dia chi tong cong? (Tra loi so)|256
-SILVER|Ham nao doi so 32-bit tu network byte order sang host byte order? (Tra loi ten ham)|ntohl
-SILVER|Co TCP nao dung de bat dau ket noi? (A. FIN / B. RST / C. SYN / D. PSH)|C
-SILVER|Giao thuc nao phan giai dia chi IPv4 thanh dia chi MAC tren LAN? (Tra loi ten viet tat)|ARP
-SILVER|Ham nao danh dau socket TCP la socket lang nghe? (Tra loi ten ham)|listen
-SILVER|Trong HTTP, ma trang thai nao la Not Found? (Tra loi so)|404
-GOLD|Voi select(), macro nao kiem tra descriptor co trong tap hay khong? (Tra loi ten macro)|FD_ISSET
-GOLD|Voi poll(), flag nao cho biet descriptor da bi dong o dau ben kia? (Tra loi ten hang so)|POLLHUP
-GOLD|TCP thuoc loai dich vu luong byte hay ban tin? (A. Byte stream / B. Message stream / C. Datagram / D. Broadcast)|A
-GOLD|Ham POSIX nao dong mot nua ket noi socket? (Tra loi ten ham)|shutdown
-GOLD|TCP su dung truong nao de sap xep byte dung thu tu? (A. TTL / B. Sequence number / C. Checksum UDP / D. MAC)|B
-GOLD|Ham nao tra ve danh sach dia chi phu hop tu hostname va service? (Tra loi ten ham)|getaddrinfo
+# BRONZE: pham vi 20; SILVER: pham vi 100; GOLD: toi ba chu so, hoac ba so hang
+BRONZE|3 + 4 = ?|7
+BRONZE|6 + 7 = ? (A. 12 / B. 13 / C. 14 / D. 15)|B
+BRONZE|9 - 5 = ?|4
+BRONZE|8 + 8 = ? (A. 14 / B. 15 / C. 16 / D. 18)|C
+BRONZE|10 - 3 = ?|7
+BRONZE|5 + 9 = ? (A. 14 / B. 13 / C. 15 / D. 16)|A
+BRONZE|12 - 4 = ?|8
+BRONZE|7 + 4 = ? (A. 9 / B. 10 / C. 12 / D. 11)|D
+BRONZE|2 + 9 = ?|11
+BRONZE|15 - 6 = ? (A. 8 / B. 9 / C. 10 / D. 11)|B
+BRONZE|8 + 9 = ?|17
+BRONZE|13 - 7 = ? (A. 6 / B. 5 / C. 7 / D. 8)|A
+BRONZE|18 - 9 = ?|9
+BRONZE|14 - 8 = ? (A. 4 / B. 5 / C. 6 / D. 7)|C
+SILVER|23 + 45 = ?|68
+SILVER|37 + 25 = ? (A. 52 / B. 61 / C. 62 / D. 72)|C
+SILVER|50 - 18 = ?|32
+SILVER|64 - 27 = ? (A. 37 / B. 47 / C. 36 / D. 43)|A
+SILVER|48 + 36 = ?|84
+SILVER|19 + 56 = ? (A. 65 / B. 74 / C. 76 / D. 75)|D
+SILVER|90 - 35 = ?|55
+SILVER|72 - 48 = ? (A. 34 / B. 24 / C. 26 / D. 36)|B
+SILVER|29 + 29 = ?|58
+SILVER|58 + 34 = ? (A. 82 / B. 91 / C. 92 / D. 94)|C
+SILVER|81 - 46 = ?|35
+SILVER|100 - 63 = ? (A. 47 / B. 43 / C. 33 / D. 37)|D
+SILVER|67 + 18 = ?|85
+SILVER|95 - 59 = ? (A. 36 / B. 46 / C. 34 / D. 44)|A
+GOLD|125 + 75 = ?|200
+GOLD|20 + 35 - 15 = ? (A. 30 / B. 40 / C. 45 / D. 50)|B
+GOLD|300 - 120 = ?|180
+GOLD|240 + 160 = ? (A. 390 / B. 410 / C. 400 / D. 500)|C
+GOLD|45 + 38 - 23 = ?|60
+GOLD|500 - 275 = ? (A. 225 / B. 235 / C. 325 / D. 215)|A
+GOLD|136 + 248 = ?|384
+GOLD|80 - 25 - 30 = ? (A. 15 / B. 20 / C. 35 / D. 25)|D
+GOLD|402 - 156 = ?|246
+GOLD|17 + 28 + 35 = ? (A. 70 / B. 80 / C. 85 / D. 90)|B
+GOLD|350 + 275 = ?|625
+GOLD|610 - 340 = ? (A. 260 / B. 280 / C. 270 / D. 370)|C
+GOLD|100 - 45 + 20 = ?|75
+GOLD|187 + 113 = ? (A. 290 / B. 310 / C. 200 / D. 300)|D

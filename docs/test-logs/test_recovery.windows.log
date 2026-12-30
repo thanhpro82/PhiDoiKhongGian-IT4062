@@ -1,6 +1,6 @@
-# Run at 2026-12-30T10:53:19 on Windows 11 (AMD64), Python 3.13.11
+# Run at 2026-12-30T11:10:32 on Windows 11 (AMD64), Python 3.13.11
 # Suite: Lost connections and parallel sign-in (#15, #16)
-# Result: PASSED in 15.6s
+# Result: PASSED in 15.8s
 
 --- tickets
 [PASS] Tickets: one use, no theft from a live session, lost replies and pulled cables survive
@@ -16,6 +16,6 @@
 [PASS] In a squad nobody gets the turns of an absent pilot; leadership waits for the ticket to expire
 --- crowd
 [PASS] Parallel guessing is limited to four attempts; parallel windows with the right password all work
-[PASS] 60 abandoned logins: an honest login took 0.74s
+[PASS] 60 abandoned logins: an honest login took 0.65s
 
 ALL RECOVERY TESTS PASSED!

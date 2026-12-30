@@ -34,7 +34,7 @@
 
 - Mỗi tài khoản sở hữu **một phi thuyền** (HP, giáp, pháo, đạn, tên lửa) và một ví **coin**.
 - Người chơi lập **đội tối đa 3 người**; đội trưởng mời, duyệt, loại thành viên.
-- Coin kiếm được bằng cách mở **rương kho báu** và trả lời đúng câu hỏi về lập trình mạng; dùng để **mua trang bị** và **sửa tàu**.
+- Coin kiếm được bằng cách mở **rương kho báu** và làm đúng phép cộng, trừ bên trong; dùng để **mua trang bị** và **sửa tàu**.
 - Đội trưởng **thách đấu** đội khác. Hai đội bằng quân số đấu **theo lượt**: bắn, phòng thủ hoặc bỏ qua. Đội mất hết tàu trước thì thua.
 - Kết quả đi vào **lịch sử, thống kê và bảng xếp hạng**; hai đội có thể **đấu lại** ngay.
 
@@ -242,7 +242,7 @@ Hai đường tuyển quân (đội trưởng mời, hoặc người chơi xin),
 
 ### 6.4. Rương và cửa hàng: `chest.c`, `shop.c`
 
-42 câu hỏi về lập trình mạng, mỗi mức 14 câu; mỗi tài khoản được hỏi hết một lượt rồi mới lặp và không bao giờ gặp lại câu vừa rồi. Cửa hàng công bố giá và sức mạnh qua `SHOP_LIST` để mọi giao diện hiển thị đúng con số server đang áp dụng.
+Ngân hàng câu hỏi có 42 phép cộng, trừ, mỗi mức 14 câu: Bronze trong phạm vi 20, Silver trong phạm vi 100, Gold tới ba chữ số hoặc ba số hạng. Mỗi tài khoản được hỏi hết một lượt rồi mới lặp và không bao giờ gặp lại câu vừa rồi. Cửa hàng công bố giá và sức mạnh qua `SHOP_LIST` để mọi giao diện hiển thị đúng con số server đang áp dụng.
 
 ### 6.5. Trận đấu: `battle.c`, `battle_log.c`
 
@@ -316,9 +316,9 @@ Lần chạy trên đúng bản mã này, ngày 30/12/2026, trên một máy tí
 | Hệ điều hành | Đạt | Lỗi | Bỏ qua | Thời gian |
 |---|---|---|---|---|
 | Windows 11 | 22 | 0 | 1: `test_lan`, cần mạng ảo của Linux | 92 giây |
-| Ubuntu 24.04 | 22 | 0 | 1: `test_browser`, máy này chỉ có Node.js 18 | 54 giây |
+| Ubuntu 24.04 | 22 | 0 | 1: `test_browser`, máy này chỉ có Node.js 18 | 52 giây |
 
-- Trong lần chạy đó, `test_monkey` gửi khoảng 99.000 lệnh và chơi 97 trận ngẫu nhiên; mọi câu trả lời đều có mã hợp lệ, còn từng lượt, từng phát bắn, kết quả, thống kê và số coin đều khớp với mô hình viết độc lập.
+- Trong lần chạy đó, `test_monkey` gửi khoảng 102.000 lệnh và chơi 118 trận ngẫu nhiên; mọi câu trả lời đều có mã hợp lệ, còn từng lượt, từng phát bắn, kết quả, thống kê và số coin đều khớp với mô hình viết độc lập.
 
 ### 8.3. Số đo
 
@@ -396,7 +396,7 @@ Kịch bản demo từng bước: [DEMO.md](DEMO.md). Menu client và phím tắ
 | Cân bằng dựa trên mô phỏng với chiến thuật đơn giản | Thu thập nhật ký trận thật rồi chạy lại phân tích |
 | Ai cũng đăng ký được, nên một người có thể tạo hết 256 tài khoản | Xác nhận qua email, hoặc giới hạn số lần đăng ký của mỗi địa chỉ |
 | Hai tài khoản của một người đấu với nhau vẫn làm đẹp được bảng xếp hạng, và mỗi tài khoản mới (có sẵn 1000 HP) cho người thắng 1000 coin đúng một lần | Chỉ tính vài trận mỗi ngày giữa cùng hai đội, hoặc xếp hạng theo Elo |
-| Rương không có thời gian hồi, người chơi có thể học thuộc 42 câu | Thêm thời gian hồi theo cấp rương, mở rộng ngân hàng câu hỏi |
+| Phép tính dễ mà rương không có thời gian hồi, nên kiếm coin rất nhanh | Thêm thời gian hồi theo cấp rương, sinh phép tính ngẫu nhiên |
 | Năm dịch vụ chỉ có menu trong client dòng lệnh | Đưa phần xem trực tiếp và tải báo cáo lên web |
 
 ---

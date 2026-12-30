@@ -1,6 +1,6 @@
-# Run at 2026-12-30T10:53:19 on Windows 11 (AMD64), Python 3.13.11
+# Run at 2026-12-30T11:10:32 on Windows 11 (AMD64), Python 3.13.11
 # Suite: OBSERVER service: live viewers in one select() loop
-# Result: PASSED in 17.3s
+# Result: PASSED in 15.5s
 
 --- matches
 [PASS] 1v1 and 2v2 at once: 34 lines, complete, in order and equal for every viewer
@@ -17,9 +17,9 @@
 --- crowd
 [PASS] 100 viewers and no more, 32 of them from one computer; silent visitors give way; 32 password checks at a time
 --- deaf
-[PASS] A viewer that never reads is dropped after 1.5 s; the others got 175 lines each, the slowest after 14 ms
+[PASS] A viewer that never reads is dropped after 1.5 s; the others got 175 lines each, the slowest after 6 ms
 --- logins
-[PASS] 20 logins at once took 3.3 s; meanwhile 160 turns reached a viewer, the slowest after 3 ms
+[PASS] 20 logins at once took 3.2 s; meanwhile 148 turns reached a viewer, the slowest after 2 ms
 --- menu
 [PASS] The menu: login, list, live view in words with both squads, logout, back
 

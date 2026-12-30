@@ -27,6 +27,24 @@ def connect(binary, workdir):
             client.close()
 
 
+def question_bank():
+    """The sums in data/questions.txt are worked out again, so that no chest wants a wrong answer."""
+    rows = [row.split("|") for row in (ROOT / "data/questions.txt").read_text(encoding="utf-8").splitlines()
+            if row and not row.startswith("#")]
+    assert len({question for _, question, _ in rows}) == len(rows), "a question stands there twice"
+    sums = 0
+    for _, question, answer in rows:
+        if task := re.fullmatch(r"([\d +-]+) = \?(?: \((A\. .+)\))?", question):
+            value = str(sum(map(int, task[1].replace("+ ", "").replace("- ", "-").split())))
+            if task[2]:
+                options = dict(option.split(". ") for option in task[2].split(" / "))
+                assert list(options.values()).count(value) == 1, question
+                answer = options[answer]
+            assert answer == value, f"{question} The answer is {value}, not {answer}"
+            sums += 1
+    print(f"{len(rows)} questions, {sums} sums worked out again: every answer is right.")
+
+
 def run(binary):
     with tempfile.TemporaryDirectory() as temporary:
         workdir = Path(temporary)
@@ -169,6 +187,7 @@ def fair(binary):
 
 if __name__ == "__main__":
     chosen = Path(sys.argv[1] if len(sys.argv) > 1 else SERVER_BIN).resolve()
+    question_bank()
     run(chosen)
     if os.name != "nt":
         fair(chosen)

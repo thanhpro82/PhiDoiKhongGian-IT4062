@@ -1,6 +1,6 @@
-# Run at 2026-12-30T10:53:19 on Windows 11 (AMD64), Python 3.13.11
+# Run at 2026-12-30T11:10:32 on Windows 11 (AMD64), Python 3.13.11
 # Suite: BEACON service: names and discovery over UDP, driven by SIGIO
-# Result: PASSED in 21.0s
+# Result: PASSED in 19.7s
 
 --- names
 [PASS] Names and addresses, with and without an answer, as the resolver of this machine knows them
@@ -19,7 +19,7 @@
 --- real_game
 [PASS] The numbers follow a real game, and BEACON gives its port back when the game stops
 --- slow_lookups
-[PASS] DISCOVER during slow lookups: 0.3 ms, at most 14 ms
+[PASS] DISCOVER during slow lookups: 0.3 ms, at most 3 ms
 --- forgotten
 [SKIP] forgotten_inside: needs Linux with user namespaces and iproute2
 --- client
@@ -30,7 +30,7 @@
 [PASS] Nobody answers: four tries, then a clear message
 --- finding
 [PASS] A single server is chosen without a question
-[PASS] DISCOVER goes twice to this machine, to everybody, to every network: ['127.0.0.1', '127.255.255.255', '172.24.79.255', '192.168.255.255', '255.255.255.255']
+[PASS] DISCOVER goes twice to this machine, to everybody, to every network: ['127.0.0.1', '127.255.255.255', '172.18.39.255', '172.24.79.255', '255.255.255.255']
 [PASS] Several servers: one row each with the newest numbers, strange answers ignored, choice or cancel
 --- lan
 [SKIP] lan_inside: needs Linux network namespaces

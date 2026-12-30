@@ -1,13 +1,13 @@
-# Run at 2026-12-30T03:49:04 on Linux 6.6.87.2-microsoft-standard-WSL2 (x86_64), Python 3.12.3
+# Run at 2026-12-30T04:07:56 on Linux 6.6.87.2-microsoft-standard-WSL2 (x86_64), Python 3.12.3
 # Suite: Two computers simulated with network namespaces (#15)
-# Result: PASSED in 16.1s
+# Result: PASSED in 14.8s
 
 --- full_match
 [PASS] 2v2 from five computers: 19 shots, the same result on every screen, each winner is paid once
 --- own_turn
-[PASS] Cable out in the own turn: noticed after 10.0 s, the opponent had the turn after 12.0 s, the pilot was back after 12.2 s with the state of the server
+[PASS] Cable out in the own turn: noticed after 9.8 s, the opponent had the turn after 11.7 s, the pilot was back after 12.0 s with the state of the server
 --- rival_turn
-[PASS] Cable out in the opponent's turn: he fired after 0.0 s, the pilot was back after 13.3 s and saw the hit that she had missed
+[PASS] Cable out in the opponent's turn: he fired after 0.0 s, the pilot was back after 12.2 s and saw the hit that she had missed
 --- moved
 [PASS] The session follows a computer whose address changed
 --- gone

@@ -1,6 +1,6 @@
-# Run at 2026-12-30T03:49:04 on Linux 6.6.87.2-microsoft-standard-WSL2 (x86_64), Python 3.12.3
+# Run at 2026-12-30T04:07:56 on Linux 6.6.87.2-microsoft-standard-WSL2 (x86_64), Python 3.12.3
 # Suite: PORTAL service: one process per window, one account in many windows
-# Result: PASSED in 13.3s
+# Result: PASSED in 13.7s
 
 --- accounts
 [PASS] One account in many windows, one account per window; LOGOUT frees the window

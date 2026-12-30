@@ -1,6 +1,6 @@
-# Run at 2026-12-30T10:53:19 on Windows 11 (AMD64), Python 3.13.11
+# Run at 2026-12-30T11:10:32 on Windows 11 (AMD64), Python 3.13.11
 # Suite: End-to-end integration, network robustness (#4)
-# Result: PASSED in 25.4s
+# Result: PASSED in 25.3s
 
 --- full-match
 [PASS] A1. 6 pilots registered and logged in
@@ -27,6 +27,6 @@
 [PASS] D4b. When all places are taken, the oldest abandoned squad makes room
 --- stall
 [PASS] D5a. Slow-reading client: max latency for others 0 ms
-[PASS] D5b. Non-reading client (371 KB pushed) dropped; server stays responsive
+[PASS] D5b. Non-reading client (410 KB pushed) dropped; server stays responsive
 
 ALL END-TO-END INTEGRATION TESTS PASSED!

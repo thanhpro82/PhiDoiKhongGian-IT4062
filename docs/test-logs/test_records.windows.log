@@ -1,6 +1,6 @@
-# Run at 2026-12-30T10:53:19 on Windows 11 (AMD64), Python 3.13.11
+# Run at 2026-12-30T11:10:32 on Windows 11 (AMD64), Python 3.13.11
 # Suite: Statistics, leaderboards, results, rematch (#19, #20)
-# Result: PASSED in 18.8s
+# Result: PASSED in 17.9s
 
 --- leaderboards
 [PASS] 400 random matches: every leaderboard, profile and history equals an independent calculation
@@ -9,7 +9,7 @@
 [PASS] A match that cannot be written yet is kept and written later, once
 [PASS] A second server on the same data directory refuses to start
 --- killed
-[PASS] kill -9 during saves, 12 times: no damaged file, no lost purchase, reward and history agree (10 wins)
+[PASS] kill -9 during saves, 12 times: no damaged file, no lost purchase, reward and history agree (11 wins)
 --- reports
 [PASS] Reports are kept for the newest 500 matches and for all that anybody still sees in HISTORY
 --- rewards

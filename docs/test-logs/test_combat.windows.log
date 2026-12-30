@@ -1,6 +1,6 @@
-# Run at 2026-12-30T10:53:19 on Windows 11 (AMD64), Python 3.13.11
+# Run at 2026-12-30T11:10:32 on Windows 11 (AMD64), Python 3.13.11
 # Suite: Defence, first mover, clock, battle log, live feed (#18)
-# Result: PASSED in 13.9s
+# Result: PASSED in 13.6s
 
 --- defend
 [PASS] DEFEND: 400 points before armor, until the owner's next turn, never twice in a row

@@ -1,6 +1,6 @@
-# Run at 2026-12-30T10:53:19 on Windows 11 (AMD64), Python 3.13.11
+# Run at 2026-12-30T11:10:32 on Windows 11 (AMD64), Python 3.13.11
 # Suite: VAULT service: plans encrypted with threads and with poll()
-# Result: PASSED in 15.9s
+# Result: PASSED in 13.2s
 
 --- exchange threads
 [PASS] Known vectors, every byte value, keys of any size, files from 0 bytes to 5 MB, 50000 tiny frames
@@ -30,7 +30,7 @@
 [PASS] 144 clients vanished at 6 stages; (descriptors, threads) before (61, 0), after (61, 0)
 [PASS] kill -9 in the middle of nine transfers leaves nothing in data/vault
 --- vanishing poll
-[PASS] 144 clients vanished at 6 stages; (descriptors, threads) before (60, 0), after (61, 0)
+[PASS] 144 clients vanished at 6 stages; (descriptors, threads) before (60, 0), after (60, 0)
 [PASS] kill -9 in the middle of nine transfers leaves nothing in data/vault
 --- idle threads
 [PASS] Whoever does nothing for 2 s loses the connection, a slow but busy client does not
@@ -38,10 +38,10 @@
 [PASS] Whoever does nothing for 2 s loses the connection, a slow but busy client does not
 --- fairness threads
 [PASS] Waiting two seconds for slow clients costs 0 ms of processor time
-[PASS] A small file takes 4.4 ms (worst 28 ms) while the server works on 16 MB for 73 ms
+[PASS] A small file takes 4.8 ms (worst 128 ms) while the server works on 16 MB for 76 ms
 --- fairness poll
 [PASS] Waiting two seconds for slow clients costs 0 ms of processor time
-[PASS] A small file takes 3.6 ms (worst 65 ms) while the server works on 16 MB for 159 ms
+[PASS] A small file takes 3.6 ms (worst 87 ms) while the server works on 16 MB for 221 ms
 --- menu threads
 [PASS] Encrypt, decrypt with the suggested names, transform a file in place, ask before replacing a file
 [PASS] Clear messages; a failed transfer changes nothing; an early answer causes no deadlock
