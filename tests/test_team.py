@@ -7,73 +7,14 @@ Tests all 9 commands:
 including push notifications (210) and edge cases.
 """
 
-import os
-import select
-import shutil
-import socket
-import subprocess
-import sys
-import tempfile
+import re
 import time
 
-PORT = 5599
-SERVER_BIN = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
-                          "server.exe" if os.name == "nt" else "server")
+from harness import (ROOT, TestClient, account, all_at_once, expect, form_squads, game_server, notes_with, run_parts,
+                     sign_in, workspace)
 
 
-class TestClient:
-    def __init__(self, name: str, port: int = PORT):
-        self.name = name
-        self.sock = socket.create_connection(("127.0.0.1", port), timeout=3.0)
-        self.buf = b""
-        welcome = self.recv_line()
-        assert welcome.startswith("220 "), f"[{name}] Expected 220 welcome, got: {welcome!r}"
-
-    def recv_line(self, timeout: float = 2.0) -> str:
-        self.sock.settimeout(timeout)
-        while b"\n" not in self.buf:
-            chunk = self.sock.recv(4096)
-            if not chunk:
-                raise RuntimeError(f"[{self.name}] Server closed connection unexpectedly")
-            self.buf += chunk
-        line, self.buf = self.buf.split(b"\n", 1)
-        return line.decode("utf-8", errors="replace").rstrip("\r")
-
-    def drain_notifications(self, wait: float = 0.08):
-        notes = []
-        end = time.time() + wait
-        while True:
-            if b"\n" in self.buf:
-                line = self.recv_line(timeout=0.1)
-                notes.append(line)
-                continue
-            rem = end - time.time()
-            if rem <= 0:
-                break
-            r, _, _ = select.select([self.sock], [], [], rem)
-            if not r:
-                break
-            chunk = self.sock.recv(4096)
-            if not chunk:
-                break
-            self.buf += chunk
-        return notes
-
-    def cmd(self, text: str) -> str:
-        self.sock.sendall((text + "\n").encode("utf-8"))
-        while True:
-            line = self.recv_line()
-            if line.startswith("210 "):
-                # Ignore stray push notifications when waiting for direct response
-                continue
-            return line
-
-    def close(self):
-        try:
-            self.sock.sendall(b"QUIT\n")
-        except OSError:
-            pass
-        self.sock.close()
+PILOTS = [f"pilot{i}" for i in range(1, 5)]
 
 
 def assert_code(resp: str, expected_code: str, ctx: str):
@@ -81,27 +22,12 @@ def assert_code(resp: str, expected_code: str, ctx: str):
 
 
 def run_tests():
-    repo_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    # Chay server tren ban sao tam cua data/ va cong ngau nhien de khong dung toi du lieu repo
-    workdir = tempfile.mkdtemp(prefix="pdkg_team_")
-    shutil.copytree(os.path.join(repo_root, "data"), os.path.join(workdir, "data"))
-    with socket.socket() as probe:
-        probe.bind(("127.0.0.1", 0))
-        port = probe.getsockname()[1]
-    proc = subprocess.Popen(
-        [SERVER_BIN, str(port)],
-        cwd=workdir,
-        stdout=subprocess.DEVNULL,
-        stderr=subprocess.DEVNULL,
-    )
-    for _ in range(200):
-        try:
-            socket.create_connection(("127.0.0.1", port), timeout=0.1).close()
-            break
-        except OSError:
-            time.sleep(0.05)
-    assert proc.poll() is None, "Server failed to start!"
+    with workspace("".join(account(name, coins=1000) for name in PILOTS)) as workdir:
+        with game_server(workdir) as port:
+            scenario(port)
 
+
+def scenario(port):
     clients = []
     try:
         c1 = TestClient("pilot1", port)
@@ -126,8 +52,7 @@ def run_tests():
         print("[PASS] 1. Unauthenticated 401 checks")
 
         # Login 4 pilots
-        for c, user in [(c1, "pilot1"), (c2, "pilot2"), (c3, "pilot3"), (c4, "pilot4")]:
-            assert_code(c.cmd(f"LOGIN {user} 123456"), "200", f"Login {user}")
+        all_at_once(clients, "LOGIN {} pw", 200)
 
         # 2. Empty TEAM_LIST & TEAM_INFO / TEAM_LEAVE without team
         resp = c1.cmd("TEAM_LIST")
@@ -139,14 +64,17 @@ def run_tests():
 
         # 3. TEAM_CREATE validation & lifecycle
         assert_code(c1.cmd("TEAM_CREATE"), "400", "TEAM_CREATE missing arg")
-        assert_code(c1.cmd("TEAM_CREATE " + "A" * 35), "400", "TEAM_CREATE too long")
+        assert_code(c1.cmd("TEAM_CREATE " + "A" * 32), "400", "TEAM_CREATE too long")
+        long_name = c1.cmd("TEAM_CREATE " + "\u1ebf" * 11)      # 11 letters, but 33 bytes
+        assert_code(long_name, "400", "TEAM_CREATE too long with accents")
+        assert "toi da 31 byte" in long_name, long_name
         assert_code(c1.cmd("TEAM_CREATE Alpha"), "201", "TEAM_CREATE Alpha")
         assert_code(c1.cmd("TEAM_CREATE Beta"), "409", "TEAM_CREATE while already in team")
         assert_code(c2.cmd("TEAM_CREATE Alpha"), "409", "TEAM_CREATE duplicate name")
 
         lst = c1.cmd("TEAM_LIST")
         assert_code(lst, "200", "TEAM_LIST with Alpha")
-        assert "Alpha (Leader: pilot1, 1/3, SAN SANG)" in lst, lst
+        assert "Alpha (Leader: pilot1, 1/3, DANG RANH)" in lst, lst
 
         info = c1.cmd("TEAM_INFO")
         assert_code(info, "200", "TEAM_INFO Alpha")
@@ -160,16 +88,14 @@ def run_tests():
         assert_code(c1.cmd("TEAM_INVITE pilot2"), "200", "TEAM_INVITE pilot2")
         assert_code(c1.cmd("TEAM_INVITE pilot2"), "409", "TEAM_INVITE duplicate")
 
-        notes_p2 = c2.drain_notifications()
-        assert any(n.startswith("210 ") and "Alpha" in n and "pilot1" in n for n in notes_p2), notes_p2
+        notes_with(c2, "Alpha", "pilot1")
 
         assert_code(c3.cmd("TEAM_ACCEPT_INVITE Alpha"), "404", "Accept without invite")
         assert_code(c2.cmd("TEAM_REQUEST Alpha"), "200", "p2 also requests Alpha to test cleanup")
-        c1.drain_notifications()
+        notes_with(c1, "pilot2", "xin gia nhap")
 
         assert_code(c2.cmd("TEAM_ACCEPT_INVITE Alpha"), "200", "p2 accepts invite")
-        notes_p1 = c1.drain_notifications()
-        assert any(n.startswith("210 ") and "pilot2" in n and "Alpha" in n for n in notes_p1), notes_p1
+        notes_with(c1, "pilot2", "Alpha", "da chap nhan loi moi")
 
         info = c1.cmd("TEAM_INFO")
         assert "Thanh vien (2/3): pilot1, pilot2" in info, info
@@ -188,16 +114,13 @@ def run_tests():
         assert_code(c3.cmd("TEAM_REQUEST Alpha"), "200", "p3 requests Alpha")
         assert_code(c3.cmd("TEAM_REQUEST Alpha"), "409", "p3 duplicate request")
 
-        notes_p1 = c1.drain_notifications()
-        assert any(n.startswith("210 ") and "pilot3" in n and "TEAM_APPROVE pilot3" in n for n in notes_p1), notes_p1
+        notes_with(c1, "pilot3", "TEAM_APPROVE pilot3")
 
         assert_code(c1.cmd("TEAM_APPROVE pilot4"), "404", "Approve non-requested user")
         assert_code(c1.cmd("TEAM_APPROVE pilot3"), "200", "Approve pilot3")
 
-        notes_p3 = c3.drain_notifications()
-        assert any(n.startswith("210 ") and "Alpha" in n for n in notes_p3), notes_p3
-        notes_p2 = c2.drain_notifications()
-        assert any(n.startswith("210 ") and "pilot3" in n for n in notes_p2), notes_p2
+        notes_with(c3, "Alpha")
+        notes_with(c2, "pilot3")
 
         # Team full (3/3)
         assert_code(c1.cmd("TEAM_INVITE pilot4"), "409", "Invite when team full")
@@ -209,10 +132,8 @@ def run_tests():
         assert_code(c1.cmd("TEAM_KICK pilot4"), "404", "Kick non-member")
         assert_code(c1.cmd("TEAM_KICK pilot3"), "200", "Kick pilot3")
 
-        notes_p3 = c3.drain_notifications()
-        assert any(n.startswith("210 ") and "xoa khoi doi" in n for n in notes_p3), notes_p3
-        notes_p2 = c2.drain_notifications()
-        assert any(n.startswith("210 ") and "pilot3" in n for n in notes_p2), notes_p2
+        notes_with(c3, "xoa khoi doi")
+        notes_with(c2, "pilot3")
         assert_code(c3.cmd("TEAM_INFO"), "404", "Kicked user TEAM_INFO -> 404")
         print("[PASS] 7. TEAM_KICK & 210 notification checks")
 
@@ -235,14 +156,13 @@ def run_tests():
 
         # 9. TEAM_LEAVE: normal member, leader transfer, and disband
         assert_code(c4.cmd("TEAM_LEAVE"), "200", "p4 leaves Alpha")
-        assert any("pilot4" in n for n in c1.drain_notifications())
-        assert any("pilot4" in n for n in c2.drain_notifications())
+        notes_with(c1, "pilot4")
+        notes_with(c2, "pilot4")
 
         resp = c1.cmd("TEAM_LEAVE")
         assert_code(resp, "200", "Leader p1 leaves Alpha")
         assert "pilot2" in resp, resp
-        notes_p2 = c2.drain_notifications()
-        assert any(n.startswith("210 ") and "pilot2" in n and "Doi truong moi" in n for n in notes_p2), notes_p2
+        notes_with(c2, "pilot2", "Doi truong moi")
 
         # Verify pilot2 is now leader and can invite
         assert_code(c2.cmd("TEAM_INVITE pilot4"), "200", "New leader p2 invites p4")
@@ -264,18 +184,114 @@ def run_tests():
         assert "chua co doi" in lst, lst
         print("[PASS] 9. TEAM_LEAVE (member leave, leader transfer, disband) checks")
 
-        print("\nALL TEAM END-TO-END TESTS PASSED!")
     finally:
         for c in clients:
             c.close()
-        proc.terminate()
-        try:
-            proc.wait(timeout=3)
-        except subprocess.TimeoutExpired:
-            proc.kill()
-            proc.wait(timeout=3)
-        shutil.rmtree(workdir, ignore_errors=True)
+
+
+def flood():
+    """Whoever sends invitations without end cannot bury another pilot: only so many per account go out."""
+    header = (ROOT / "common/protocol.h").read_text(encoding="utf-8")
+    burst, every = (int(re.search(rf"#define {name}\s+(\d+)", header)[1]) for name in ("CONTACT_BURST", "CONTACT_EVERY_MS"))
+    with workspace("".join(map(account, PILOTS))) as workdir, game_server(workdir) as port:
+        inviter, victim, guest, leader = sign_in(port, *PILOTS)
+        expect(leader, "TEAM_CREATE Beta", 201)
+
+        def invite():
+            expect(inviter, "TEAM_CREATE Alpha", 201)
+            reply = inviter.cmd("TEAM_INVITE pilot2")
+            expect(inviter, "TEAM_LEAVE", 200)
+            return reply
+
+        def request():
+            reply = guest.cmd("TEAM_REQUEST Beta")
+            if reply.startswith("200"):
+                expect(leader, "TEAM_APPROVE pilot3", 200)
+                expect(leader, "TEAM_KICK pilot3", 200)
+            return reply
+
+        def challenge():
+            expect(victim, "TEAM_CREATE Gamma", 201)        # a new squad every time: the old one would have to wait
+            reply = victim.cmd("CHALLENGE_SEND Beta")
+            expect(victim, "TEAM_LEAVE", 200)
+            return reply
+
+        for act in (invite, request, challenge):
+            started = time.monotonic()
+            replies = [act() for _ in range(3 * burst)]
+            passed = sum(reply.startswith("200") for reply in replies)
+            allowed = burst + (time.monotonic() - started) * 1000 / every + 1
+            assert all(reply.startswith("200") for reply in replies[:burst]) and passed <= allowed, (passed, allowed)
+            assert all(reply.startswith(("200 ", "429 Ban dang gui qua nhieu")) for reply in replies), replies
+            if act is invite:
+                assert len([note for note in victim.drain_notifications() if "moi ban gia nhap doi" in note]) == passed
+            time.sleep(1.2 * every / 1000)
+            assert act().startswith("200"), "waiting must help"
+        time.sleep(burst * every / 1000)
+        expect(victim, "TEAM_CREATE Gamma", 201)
+        replies = [victim.cmd(f"TEAM_READY {i % 2}") for i in range(1, 6 * burst)]
+        assert all(reply.startswith("200") for reply in replies[:2 * burst]) and replies[-2][:3] == "429", replies
+        print(f"[PASS] 10. {burst} invitations, requests, challenges or changes of mind in a row, then one every {every} ms")
+
+
+def offers():
+    """Nobody can stand between two squads that want to play, and whoever waits for an answer learns that none will come."""
+    names = ("ann", "bob", "eve", "kim", "sam")
+    with workspace("".join(map(account, names))) as workdir, game_server(workdir) as port:
+        ann, bob, eve, kim, sam = players = sign_in(port, *names)
+        form_squads(("Red", [ann]), ("Blue", [bob]), ("Eve", [eve]))
+        for squad in ("Red", "Blue"):
+            expect(eve, f"CHALLENGE_SEND {squad}", 200)
+        expect(bob, "CHALLENGE_DECLINE Eve", 200)
+        expect(eve, "CHALLENGE_SEND Blue", 409, "vua tu choi")
+        expect(ann, "CHALLENGE_SEND Blue", 200)
+        rows = expect(ann, "TEAM_LIST UI", 200).split()[2:]
+        assert [rows[i + 6] for i in range(0, len(rows), 7) if rows[i] == "Blue"] == ["1"], rows
+        for player in (ann, bob):
+            expect(player, "TEAM_READY 1", 200)
+        for player in players:
+            player.drain_notifications()
+        expect(bob, "CHALLENGE_ACCEPT Red", 200)
+        notes_with(eve, "CHALLENGE | Loi thach dau cua doi 'Eve' gui doi 'Red' da bi huy: doi 'Red' da vao tran.")
+        expect(ann, "BATTLE_SURRENDER", 200)
+        expect(eve, "CHALLENGE_SEND Blue", 200)             # a refusal is forgotten after a battle
+        print("[PASS] 11. Challenges wait side by side: a stranger cannot keep two squads apart")
+
+        def told(player, *lines):
+            notes = [line for line in player.drain_notifications(wait=0.15) if "gia nhap" in line or "CHALLENGE" in line]
+            assert notes == [f"210 {line}" for line in lines], (player.name, notes)
+
+        expect(eve, "TEAM_INVITE kim", 200)
+        expect(sam, "TEAM_REQUEST Eve", 200)
+        for player in players:
+            player.drain_notifications(wait=0.05)
+        expect(eve, "TEAM_LEAVE", 200)
+        told(kim, "Loi moi 'kim' gia nhap doi 'Eve' da bi huy: doi da giai tan.")
+        told(sam, "Don cua 'sam' xin gia nhap doi 'Eve' da bi huy: doi da giai tan.")
+        told(bob, "CHALLENGE | Loi thach dau cua doi 'Eve' gui doi 'Blue' da bi huy: doi 'Eve' da giai tan.")
+        told(eve)
+        expect(ann, "TEAM_INVITE kim", 200)
+        for squad in ("Red", "Blue"):
+            expect(kim, f"TEAM_REQUEST {squad}", 200)
+        for player in players:
+            player.drain_notifications(wait=0.05)
+        expect(kim, "TEAM_ACCEPT_INVITE Red", 200)
+        told(ann, "Nguoi choi 'kim' da chap nhan loi moi va gia nhap doi 'Red' (2/3).")
+        told(bob, "Don cua 'kim' xin gia nhap doi 'Blue' da bi huy: phi cong da vao doi khac.")
+        told(kim)
+        for player in (ann, bob):
+            expect(player, "TEAM_INFO", 200, "Loi moi da gui: Khong co | Xin gia nhap: Khong co")
+        print("[PASS] 12. Invitations, requests and challenges that are void are taken back with a word to those who wait")
+
+        # A name is shown on the terminals of others
+        for name in (b"\x9b2J", b"\xc2\x9b2J", b"\xd0", b"\xe1\xbb", b"caf\xe9", b"\xc0\xaf", b"\xff"):
+            sam.sock.sendall(b"TEAM_CREATE " + name + b"\n")
+            assert sam.recv_line().startswith("400 "), name
+        for name in ("Đội_Sao", "\u00a0", "艦隊", "🚀"):
+            expect(sam, f"TEAM_CREATE {name}", 201)
+            expect(sam, "TEAM_LEAVE", 200)
+        print("[PASS] 13. A squad name is correct UTF-8 without control characters")
 
 
 if __name__ == "__main__":
-    run_tests()
+    run_parts(__file__, {"team": run_tests, "flood": flood, "offers": offers}, "ALL TEAM END-TO-END TESTS PASSED!")

@@ -12,36 +12,15 @@ Full end-to-end scenario for Issue #4 (integration), on disposable data:
      concurrent connections, and the server stays alive throughout.
 """
 
-from pathlib import Path
-import shutil
+from functools import partial
+import select
 import socket
-import subprocess
-import tempfile
 import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 
-from test_battle import expect, notes_with
-from test_team import SERVER_BIN, TestClient
-
-
-ROOT = Path(__file__).resolve().parents[1]
-
-
-def start_server(workdir):
-    with socket.socket() as probe:
-        probe.bind(("127.0.0.1", 0))
-        port = probe.getsockname()[1]
-    proc = subprocess.Popen([str(SERVER_BIN), str(port)], cwd=workdir,
-                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    deadline = time.monotonic() + 3
-    while True:
-        try:
-            socket.create_connection(("127.0.0.1", port), timeout=0.5).close()
-            return proc, port
-        except OSError:
-            if proc.poll() is not None or time.monotonic() >= deadline:
-                raise
-            time.sleep(0.05)
+from harness import (ANSWER_LIMIT, PASSWORD_LIMIT, ROOT, TestClient, all_at_once, expect, notes_with, run_parts, start_server, stop,
+                     workspace)
 
 
 def load_answers():
@@ -77,11 +56,9 @@ def scenario_full_match(port, answers):
     names_b = ["bravo1", "bravo2", "bravo3"]
     cl = {n: TestClient(n, port) for n in names_a + names_b}
     try:
-        for n, c in cl.items():
-            expect(c, f"REGISTER {n} secret", 201)
-            expect(c, f"REGISTER {n} secret", 409)
-            expect(c, f"LOGIN {n} wrong", 401)
-            expect(c, f"LOGIN {n} secret", 200)
+        for command, code in (("REGISTER {} secret", 201), ("REGISTER {} secret", 409),
+                              ("LOGIN {} wrong", 401), ("LOGIN {} secret", 200)):
+            all_at_once(cl.values(), command, code)
         print("[PASS] A1. 6 pilots registered and logged in")
 
         # Team Alpha via invitations, team Bravo via join requests
@@ -96,7 +73,7 @@ def scenario_full_match(port, answers):
             expect(m, "TEAM_REQUEST Bravo", 200)
             expect(b1, f"TEAM_APPROVE {m.name}", 200)
         lst = expect(a1, "TEAM_LIST", 200)
-        assert "Alpha (Leader: alpha1, 3/3, SAN SANG)" in lst and "Bravo (Leader: bravo1, 3/3, SAN SANG)" in lst, lst
+        assert "Alpha (Leader: alpha1, 3/3, DANG RANH)" in lst and "Bravo (Leader: bravo1, 3/3, DANG RANH)" in lst, lst
         print("[PASS] A2. Two full 3-pilot teams (invite + request/approve)")
 
         for c in cl.values():
@@ -109,7 +86,7 @@ def scenario_full_match(port, answers):
             expect(c, "SHOP_BUY LASER", 200)
             expect(c, "SHOP_BUY POWER", 200)
             expect(c, "SHOP_BUY MISSILE", 200)
-            expect(c, "STATUS", 200, "Coins: 1900", "Armor: 500 (1/2 lop)", "PhaoLaze: 1 (10 lan ban)",
+            expect(c, "STATUS", 200, "Coins: 3200", "Armor: 500 (1/2 lop)", "PhaoLaze: 1 (10 lan ban)",
                    "TenLua: 1/4")
         print("[PASS] A4. Weapons and armor bought (laser, power, missile, basic armor)")
 
@@ -168,9 +145,8 @@ def scenario_disconnect(port):
     names = ["cx1", "cx2", "dx1", "dx2"]
     cl = {n: TestClient(n, port) for n in names}
     try:
-        for n, c in cl.items():
-            expect(c, f"REGISTER {n} pw", 201)
-            expect(c, f"LOGIN {n} pw", 200)
+        all_at_once(cl.values(), "REGISTER {} pw", 201)
+        all_at_once(cl.values(), "LOGIN {} pw", 200)
         cx1, cx2, dx1, dx2 = (cl[n] for n in names)
         expect(cx1, "TEAM_CREATE Charlie", 201)
         expect(cx1, "TEAM_INVITE cx2", 200)
@@ -217,11 +193,15 @@ def scenario_disconnect(port):
         expect(back, "LOGIN cx1 pw", 200)
         # cx1 dropped while cx2 was online -> cx2 led; cx2 then dropped too. Logging back in
         # while the leader (cx2) is offline hands leadership to cx1.
-        expect(back, "TEAM_INFO", 200, "Doi: Charlie", "SAN SANG", "Doi truong: cx1", "cx1, cx2")
+        expect(back, "TEAM_INFO", 200, "Doi: Charlie", "DANG RANH", "Doi truong: cx1", "cx1, cx2")
         expect(back, "STATUS", 200, "HP: 800/1000", "Phao30mm: 1 (49 vien)")
         expect(back, "BATTLE_STATUS", 404)
         expect(back, "CHALLENGE_SEND Delta", 200)
         print("[PASS] B3. Reconnected pilot finds team & ship intact, takes over as leader, challenges again")
+
+        # scenario_network expects dx2 to lead Delta while both pilots are away
+        dx1.sock.close()
+        notes_with(dx2, "'dx1' da roi mang", "'dx2' tro thanh Doi truong moi")
     finally:
         for c in cl.values():
             c.close()
@@ -233,7 +213,7 @@ def scenario_network(port, proc):
     for ch in b"LOGIN dx1 pw\n":
         c.sock.sendall(bytes([ch]))
         time.sleep(0.002)
-    assert c.recv_line().startswith("200 ")
+    assert c.recv_line(PASSWORD_LIMIT).startswith("200 ")
     # dx1 logs back in while Delta's leader (dx2) is offline -> dx1 takes over (210 push)
     notes_with(c, "dang ngoai tuyen", "'dx1' tro thanh Doi truong moi")
     # Two commands in one packet
@@ -247,7 +227,13 @@ def scenario_network(port, proc):
     while time.monotonic() < deadline:
         c.drain_notifications(0.1)
     expect(c, "STATUS", 200, "User: dx1")
-    print("[PASS] C1. Fragmented input, pipelined commands and over-long lines")
+    # No more input is not a goodbye: what was asked before is still carried out and answered
+    half = TestClient("half", port)
+    half.sock.sendall(b"REGISTER half pw\nLOGIN half pw\n" + b"SERVICES\n" * 70 + b"STATUS\nQUIT\n")
+    half.sock.shutdown(socket.SHUT_WR)
+    answers = [half.recv_line(PASSWORD_LIMIT)[:3] for _ in range(74)]
+    assert answers == ["201"] + ["200"] * 72 + ["221"], answers
+    print("[PASS] C1. Fragmented input, pipelined commands, over-long lines, a client that closes its sending side")
 
     # Many concurrent connections
     crowd = [TestClient(f"c{i}", port) for i in range(60)]
@@ -255,13 +241,43 @@ def scenario_network(port, proc):
         expect(cc, "TEAM_LIST", 401)
     for cc in crowd[::2]:
         cc.sock.close()
-    for cc in crowd[1::2]:
-        expect(cc, f"REGISTER crowd{id(cc) % 100000} pw", 201)
+
+    def register(cc):
+        expect(cc, f"REGISTER crowd-{cc.name} pw", 201)
         cc.close()
+
+    with ThreadPoolExecutor(30) as pool:     # all of them at the same moment
+        list(pool.map(register, crowd[1::2]))
     expect(c, "TEAM_LIST", 200)
     c.close()
     assert proc.poll() is None, "server crashed"
     print("[PASS] C2. 60 concurrent connections, half dropped abruptly; server alive")
+
+
+def scenario_full(port, proc):
+    # C3. All 128 places are taken: a new guest gets the place of the oldest guest that is not on this computer
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as probe:
+        try:
+            probe.connect(("192.0.2.1", 9))         # nothing is sent: this only asks which address would be used
+        except OSError:
+            return print("[SKIP] C3. This computer has no network address")
+        outside = probe.getsockname()[0]
+
+    def dial(address):
+        sock = socket.create_connection((address, port), ANSWER_LIMIT)
+        try:
+            return sock, sock.recv(100)
+        except ConnectionError:
+            return sock, b""
+
+    crowd = [dial("127.0.0.1") for _ in range(120)] + [dial(outside) for _ in range(8)]
+    assert all(hello.startswith(b"220 ") for _, hello in crowd)
+    assert dial(outside)[1].startswith(b"220 "), "a full server turned a new guest away"
+    gone = [i for i, (sock, _) in enumerate(crowd) if select.select([sock], [], [], 0.01)[0]]
+    assert gone == [120], gone
+    services = [dial("127.0.0.1") for _ in range(8)]        # they push the other guests out and are never pushed out
+    assert all(hello.startswith(b"220 ") for _, hello in services) and dial("127.0.0.1")[1] == b""
+    print("[PASS] C3. A full server gives the place of the oldest guest away")
 
 
 def scenario_hardening(port, proc):
@@ -271,6 +287,9 @@ def scenario_hardening(port, proc):
     expect(c, "REGISTER longpw " + "P" * 40, 400)
     expect(c, "REGISTER #hash pw", 400)
     expect(c, "REGISTER bad|name pw", 400)
+    expect(c, "REGISTER spacy my secret", 400, "khong chua khoang trang")       # not silently cut to "my"
+    expect(c, "LOGIN spacy my", 401)
+    expect(c, "S3cret-in-the-wrong-place", 400)
     expect(c, "REGISTER ok_name-1.x pw", 201)
     print("[PASS] D1. REGISTER rejects over-long / unsafe usernames and passwords")
 
@@ -285,18 +304,18 @@ def scenario_hardening(port, proc):
     c.sock.sendall(b"STATUS\x00\n")
     assert c.recv_line().startswith("400 "), "NUL line should be rejected"
     expect(c, "LOGIN ok_name-1.x pw", 200)
-    # A command of exactly 2046 bytes is accepted with both LF and CRLF endings
-    for ending in (b"\n", b"\r\n"):
-        c.sock.sendall(b"STATUS".ljust(2046, b" ") + ending)
+    # A command may take 2047 bytes, a carriage return included
+    for command, answer in ((b"STATUS".ljust(2047), "200 STATUS"), (b"STATUS".ljust(2046) + b"\r", "200 STATUS"),
+                            (b"STATUS".ljust(2048), "400 Dong lenh qua dai")):
+        c.sock.sendall(command + b"\n")
         line = c.recv_line()
-        assert line.startswith("200 STATUS"), (ending, line)
-    print("[PASS] D2. Over-long line fully discarded; NUL rejected; 2046-byte LF/CRLF lines accepted")
+        assert line.startswith(answer), (len(command), line)
+    print("[PASS] D2. Over-long line fully discarded; NUL rejected; lines of 2047 bytes accepted")
 
     # D3. Leadership goes to an ONLINE member (on TEAM_LEAVE and on disconnect)
-    lead, off, on = (TestClient(n, port) for n in ("lead", "off", "on"))
-    for cc, n in ((lead, "lead1"), (off, "off1"), (on, "on1")):
-        expect(cc, f"REGISTER {n} pw", 201)
-        expect(cc, f"LOGIN {n} pw", 200)
+    lead, off, on = squad = [TestClient(n, port) for n in ("lead1", "off1", "on1")]
+    all_at_once(squad, "REGISTER {} pw", 201)
+    all_at_once(squad, "LOGIN {} pw", 200)
     expect(lead, "TEAM_CREATE Echo", 201)
     for cc, n in ((off, "off1"), (on, "on1")):
         expect(lead, f"TEAM_INVITE {n}", 200)
@@ -323,23 +342,60 @@ def scenario_hardening(port, proc):
     on2.close()
     print("[PASS] D3. Leadership handed to an online member (leave, disconnect, re-login)")
 
-    # D4. TEAM_LIST is complete even with many long-named teams
-    crowd = []
-    for i in range(45):
-        cc = TestClient(f"t{i}", port)
-        name = f"cap{i:02d}" + "x" * 26
-        expect(cc, f"REGISTER {name} pw", 201)
-        expect(cc, f"LOGIN {name} pw", 200)
-        expect(cc, f"TEAM_CREATE team{i:02d}" + "y" * 25, 201)
-        crowd.append(cc)
+    for cc in (c, lead):
+        cc.close()
+
+
+def signed_in(port, name):
+    client = TestClient(name, port)
+    expect(client, f"REGISTER {name} pw", 201)
+    expect(client, f"LOGIN {name} pw", 200)
+    return client
+
+
+def scenario_crowd(port, proc):
+    # D4. TEAM_LIST is complete even when all 64 places are taken by long-named teams. The accounts are
+    # created through parallel connections: the server hashes passwords on worker threads.
+    squads = [f"team{i:02d}" + "y" * 25 for i in range(64)]
+
+    def founder(squad):
+        client = signed_in(port, "cap" + squad[4:])
+        expect(client, f"TEAM_CREATE {squad}", 201)
+        return client
+
+    with ThreadPoolExecutor(8) as pool:
+        crowd = list(pool.map(founder, squads))
+    c = signed_in(port, "viewer")
     lst = expect(c, "TEAM_LIST", 200)
     count = int(lst.split("(", 1)[1].split(" ", 1)[0])
     entries = lst.split(" | ")[1:]
-    assert count == len(entries) >= 45, (count, len(entries))
+    assert count == len(entries) == 64, (count, len(entries))
     assert entries[-1].endswith(")"), entries[-1]
-    for cc in crowd:
-        cc.close()
     print(f"[PASS] D4. TEAM_LIST lists all {count} teams ({len(lst)} bytes)")
+
+    # A squad gives up its place only when nobody of it is online or may still come back
+    expect(c, "TEAM_CREATE Late", 409)
+    expect(crowd[0], "SESSION", 200)
+    crowd[0].vanish()               # may come back for 30 seconds
+    for leaver in crowd[1:3]:
+        expect(leaver, "QUIT", 221)
+        leaver.close()
+    deadline = time.monotonic() + 3
+    while not c.cmd("TEAM_CREATE Late").startswith("201 "):
+        assert time.monotonic() < deadline, "the place of an abandoned squad was not reused"
+    names = [entry.split(" ")[0] for entry in expect(c, "TEAM_LIST", 200).split(" | ")[1:]]
+    lost, = set(squads) - set(names)
+    assert lost in squads[1:3] and len(names) == 64 and "Late" in names, (lost, names)
+    back = TestClient("cap" + lost[4:], port)
+    expect(back, f"LOGIN {back.name} pw", 200)
+    expect(back, "TEAM_INFO", 404)
+    for cc in crowd + [c, back]:
+        cc.close()
+    print("[PASS] D4b. When all places are taken, the oldest abandoned squad makes room")
+
+
+def scenario_stall(port, proc):
+    c = signed_in(port, "probe")
 
     # D5. A client that never reads cannot freeze the server
     stall = socket.socket()
@@ -347,15 +403,16 @@ def scenario_hardening(port, proc):
     stall.connect(("127.0.0.1", port))
     stall.setblocking(False)
     payload = b"TEAM_LIST\n" * 2000
-    deadline = time.monotonic() + 8
-    sent = 0
-    while time.monotonic() < deadline:
+    deadline = time.monotonic() + 25    # SEND_STALL_MS is 10 s
+    sent, dropped = 0, False
+    while not dropped and time.monotonic() < deadline:
         try:
             sent += stall.send(payload)
         except BlockingIOError:
             time.sleep(0.05)
         except OSError:
-            break  # server already dropped the stalled client
+            dropped = True      # reset by the server
+    assert dropped, "a client that never reads kept its connection"
     t0 = time.monotonic()
     probe = TestClient("after-stall", port)  # must get its 220 welcome promptly
     expect(probe, "TEAM_LIST", 401)
@@ -367,17 +424,17 @@ def scenario_hardening(port, proc):
     slow = socket.socket()
     slow.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, 4096)
     slow.connect(("127.0.0.1", port))
-    stop = threading.Event()
+    enough = threading.Event()
 
     def trickle():
         slow.settimeout(0.05)
-        while not stop.is_set():
+        while not enough.is_set():
             try:
                 slow.sendall(b"X\n" * 1023)
             except OSError:
                 return
             end = time.monotonic() + 0.3
-            while time.monotonic() < end and not stop.is_set():
+            while time.monotonic() < end and not enough.is_set():
                 try:
                     if not slow.recv(4096):
                         return
@@ -396,39 +453,39 @@ def scenario_hardening(port, proc):
         expect(c, "STATUS", 200)
         latencies.append(time.monotonic() - t0)
         time.sleep(0.3)
-    stop.set()
+    enough.set()
     worker.join(timeout=5)
     slow.close()
     assert max(latencies) < 1.5, f"slow reader delayed other players: {latencies}"
     print(f"[PASS] D5a. Slow-reading client: max latency for others {max(latencies)*1000:.0f} ms")
 
-    for cc in (c, lead):
-        cc.close()
+    c.close()
     assert proc.poll() is None, "server crashed"
     print(f"[PASS] D5b. Non-reading client ({sent // 1024} KB pushed) dropped; server stays responsive")
 
 
-def run():
-    answers = load_answers()
-    with tempfile.TemporaryDirectory() as tmp:
-        workdir = Path(tmp)
-        (workdir / "data").mkdir()
-        shutil.copyfile(ROOT / "data" / "questions.txt", workdir / "data" / "questions.txt")
+def part_full_match(port, proc):
+    scenario_full_match(port, load_answers())
+
+
+def part_network(port, proc):
+    scenario_disconnect(port)       # leaves the pilots that scenario_network logs back in
+    scenario_network(port, proc)
+
+
+PARTS = {"full-match": part_full_match, "network": part_network, "hardening": scenario_hardening, "full": scenario_full,
+         "crowd": scenario_crowd, "stall": scenario_stall}
+
+
+def run_part(name):
+    with workspace() as workdir:
         proc, port = start_server(workdir)
         try:
-            scenario_full_match(port, answers)
-            scenario_disconnect(port)
-            scenario_network(port, proc)
-            scenario_hardening(port, proc)
+            PARTS[name](port, proc)
             assert proc.poll() is None, "server crashed"
         finally:
-            proc.terminate()
-            try:
-                proc.wait(timeout=3)
-            except subprocess.TimeoutExpired:
-                proc.kill()
-    print("\nALL END-TO-END INTEGRATION TESTS PASSED!")
+            stop(proc)
 
 
 if __name__ == "__main__":
-    run()
+    run_parts(__file__, {name: partial(run_part, name) for name in PARTS}, "ALL END-TO-END INTEGRATION TESTS PASSED!")
