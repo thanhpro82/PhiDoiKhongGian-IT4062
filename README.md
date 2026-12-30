@@ -1,7 +1,7 @@
 # Phi đội không gian (Space Squadron)
 
 **IT4062 – Lập trình mạng, Đại học Bách khoa Hà Nội · Đề tài 18**  
-**Nhóm:** Nguyễn Tuấn Thành (trưởng nhóm, 20235833) · Đặng Xuân Khải (20235749) · Nguyễn Đức Nam Khánh (20235755)
+**Nhóm:** Nguyễn Tuấn Thành (20235833) · Đặng Xuân Khải (20235749) · Nguyễn Đức Nam Khánh (20235755)
 
 Trò chơi chiến thuật theo lượt cho nhiều người: lập đội tối đa ba phi công, trả lời câu hỏi lập trình mạng để kiếm coin, mua trang bị, rồi thách đấu đội khác. Server viết bằng C trên TCP socket. Chơi bằng trình duyệt hoặc bằng client dòng lệnh.
 

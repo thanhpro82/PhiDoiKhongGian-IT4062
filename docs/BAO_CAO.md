@@ -5,7 +5,7 @@
 
 | Thành viên | MSSV | Phụ trách chính | Issue |
 |---|---|---|---|
-| Nguyễn Tuấn Thành (TV1, trưởng nhóm) | 20235833 | Hạ tầng mạng, xác thực, đội chơi, khôi phục phiên | #5, #6, #15, #16, #17 |
+| Nguyễn Tuấn Thành (TV1) | 20235833 | Hạ tầng mạng, xác thực, đội chơi, khôi phục phiên | #5, #6, #15, #16, #17 |
 | Đặng Xuân Khải (TV2) | 20235749 | Kinh tế, câu hỏi, giao diện web | #7, #8, #12, #13, #14 |
 | Nguyễn Đức Nam Khánh (TV3) | 20235755 | Trận đấu, thống kê, lịch sử, client, tích hợp | #4 (chủ trì), #9, #10, #18, #19, #20 |
 

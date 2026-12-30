@@ -1,6 +1,6 @@
 # PHÂN CÔNG CÔNG VIỆC NHÓM (3 THÀNH VIÊN)
 
-- **Thành (TV1, trưởng nhóm):** Nguyễn Tuấn Thành, 20235833
+- **Thành (TV1):** Nguyễn Tuấn Thành, 20235833
 - **Khải (TV2):** Đặng Xuân Khải, 20235749
 - **Khánh (TV3):** Nguyễn Đức Nam Khánh, 20235755
 
