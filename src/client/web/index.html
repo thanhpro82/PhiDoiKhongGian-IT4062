@@ -4,7 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="theme-color" content="#080d32">
-    <title>Space Squadron · Phi Đội Không Gian</title>
+    <title>Space Squadron</title>
     <link rel="icon" href="data:,">
     <link rel="stylesheet" href="/style.css">
     <script type="module" src="/game.js"></script>
@@ -12,12 +12,14 @@
 <body>
     <div class="sky"></div>
     <div id="stars" aria-hidden="true"></div>
+    <a class="skip-link" href="#game-main">Skip to game content</a>
     <header></header>
-    <main></main>
+    <main id="game-main" tabindex="-1"></main>
+    <footer><span class="signal"></span><span id="status" role="status"></span><span class="busy" aria-hidden="true">Working…</span></footer>
     <nav aria-label="Game"></nav>
-    <footer></footer>
     <dialog aria-labelledby="dialog-title"></dialog>
-    <div id="toast" role="status" aria-live="polite"></div>
+    <div id="toast" role="status"></div>
+    <div id="live" class="unseen" aria-live="polite"></div>
     <noscript>Enable JavaScript to play Space Squadron.</noscript>
 </body>
 </html>

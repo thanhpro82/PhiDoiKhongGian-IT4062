@@ -81,6 +81,8 @@ const shapes = {
     help: 'M5 2h8v1h2v5h-2v1h-2v2H8V8h2V7h2V5H6v2H3V4h2z M8 13h3v3H8z',
     plus: 'M8 2h2v6h6v2h-6v6H8v-6H2V8h6z',
     armor: 'M8 1h2v1h3v1h3v7h-1v2h-2v2h-2v2H7v-2H5v-2H3v-2H2V3h3V2h3z M9 4v10h1v-2h2v-2h1V5h-2V4z',
+    shield: 'M6 1h6v1h2v1h1v2h1v2h1v4h-1v2h-1v2h-1v1h-2v1H6v-1H4v-1H3v-2H2v-2H1V7h1V5h1V3h1V2h2z M6 3v1H5v2H4v2H3v2h1v2h1v2h1v1h6v-1h1v-2h1v-2h1V8h-1V6h-1V4h-1V3z M8 6h2v2h2v2h-2v2H8v-2H6V8h2z',
+    records: 'M4 1h10v2h3v4h-1v1h-1v1h-2v1h-1v1h-2v2h3v3H5v-3h3v-2H6v-1H5V9H3V8H2V7H1V3h3z M3 5v1h1v1h1V5z M13 5v2h1V6h1V5z',
     heart: 'M3 3h4v1h1v1h2V4h1V3h4v1h2v6h-2v2h-2v2h-2v2H7v-2H5v-2H3v-2H1V4h2z M4 5v3h1V6h2V5z',
     tool: 'M10 1h4v2h-2v2h-1v2h3V5h2V3h1v6h-2v2h-5v1H9v1H8v1H7v1H6v1H5v1H2v-1H1v-3h1v-1h1v-1h1v-1h1V9h1V8h1V4h1V3h2z',
     squad: 'M7 2h4v1h1v4h-1v1H7V7H6V3h1z M1 5h3v4H1z M14 5h3v4h-3z M0 11h1v-1h3v2H3v2H0z M14 10h3v1h1v3h-3v-2h-1z M7 9h4v1h2v2h1v4H4v-4h1v-2h2z',

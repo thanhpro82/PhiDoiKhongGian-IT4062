@@ -1,5 +1,7 @@
 -Icommon
 -Isrc/server
+-Isrc/services
+-Isrc/client
 -std=gnu11
 -Wall
 -Wextra

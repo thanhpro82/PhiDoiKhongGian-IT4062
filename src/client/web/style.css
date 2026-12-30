@@ -11,19 +11,26 @@
     font-family:"Trebuchet MS", "Segoe UI", sans-serif;
     color:var(--text);
     background:var(--night);
+    /* Thanh dieu huong dinh o day khong duoc che nut dang co focus */
+    scroll-padding:20px 0 120px;
+    /* Che do tuong phan cao cua Windows bo cac nen mau, tuc la bo luon thanh HP; trang nay von da du tuong phan */
+    forced-color-adjust:none;
 }
 * { box-sizing:border-box; }
-body,h1,h2,h3,h4,p { margin:0; }
+body,h1,h2,h3,h4,p,ul { margin:0; }
+ul { padding:0; list-style:none; }
 body { min-height:100vh; min-height:100dvh; display:flex; flex-direction:column; isolation:isolate; }
+.unseen,#toast:not(.visible) { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
 .sky,#stars { position:fixed; inset:0; pointer-events:none; z-index:-2; }
 .sky {
-    background:#0a0c37 url(/sky.png) no-repeat center right;
+    background:#0a0c37 url(/sky.webp) no-repeat center right;
     background-size:max(100vw,144vh) 100%;
 }
 body:not([data-screen=entry],[data-screen=hangar]) .sky:after {
     content:""; position:absolute; inset:0; background:#05082985; backdrop-filter:blur(3px);
 }
-#stars { z-index:-1; animation:blink 4s ease-in-out alternate infinite;
+/* Nhap nhay theo nac: may khong co GPU chi phai ve lai ca man hinh 1-2 lan moi giay thay vi 60 lan */
+#stars { z-index:-1; animation:blink 4s steps(6) alternate infinite;
     background-image:radial-gradient(2px 2px at 4% 14%,#d6eaff 70%,transparent),
         radial-gradient(1px 1px at 42% 29%,#fff 70%,transparent),
         radial-gradient(1.5px 1.5px at 38% 7%,#adcbff 70%,transparent),
@@ -41,106 +48,123 @@ button {
     box-shadow:0 3px 0 #060b27,inset 0 2px #738aff47, inset 0 -3px #141e49;
     transition:filter .12s, transform .12s, border-color .12s;
 }
-button:hover:enabled { filter:brightness(1.22); border-color:#91ceff; transform:translateY(-2px); }
-button:active:enabled { transform:translateY(2px); filter:brightness(.95); }
-button:focus-visible, input:focus-visible { outline:3px solid var(--blue); outline-offset:4px; }
-button:disabled { opacity:.57; cursor:default; }
+button:hover { filter:brightness(1.22); border-color:#91ceff; transform:translateY(-2px); }
+button:active { transform:translateY(2px); filter:brightness(.95); }
+button:focus-visible,input:focus-visible,summary:focus-visible,a:focus-visible { outline:3px solid #ffdf89; outline-offset:3px; }
+main:focus { outline:0; }
 .primary {
     background:linear-gradient(#ffdb58 0%,#ffcf42 50%,#ffc233 51%,#ffb827 100%);
     color:#251634; border:2px solid #ffdb62; font-weight:900; letter-spacing:1px;
     text-transform:uppercase; text-shadow:0 1px #fff496;
     box-shadow:0 4px #d86a24,0 7px #080d2e,inset 0 3px #fff39c,inset 0 -3px #ffa32b;
 }
-button.primary:hover:enabled { filter:brightness(1.1); border-color:#ffec93; }
+.primary:hover { filter:brightness(1.1); border-color:#ffec93; }
+.primary .coins { color:inherit; text-shadow:none; }
+button[aria-disabled=true],button[aria-disabled=true]:hover {
+    color:var(--muted); background:#131b41; border-color:#333f75; box-shadow:none; text-shadow:none;
+    filter:none; transform:none; cursor:default;
+}
+[aria-busy=true] button { cursor:progress; }
 .tool { width:44px; min-height:44px; padding:0; color:#cedaff; background:#111946e8; border-color:#46549b; }
 .icon { width:1.35em; height:1.35em; flex-shrink:0; vertical-align:middle; shape-rendering:crispEdges; }
 .tool .icon { width:22px; height:22px; }
 .sprite { width:76px; filter:drop-shadow(0 5px 0 #070c29); }
-.i-coin,.i-crown,.i-chest,.i-ammo { color:var(--gold); }
-.i-armor,.i-hangar { color:var(--blue); }
+.i-coin,.i-crown,.i-chest,.i-ammo,.i-records { color:var(--gold); }
+.i-armor,.i-hangar,.i-shield { color:var(--blue); }
 .i-heart,.i-battle,.i-missile { color:#ff7572; }
 .i-shop { color:#67f4ae; }
-.primary .i-shop { color:inherit; }
 .i-laser,.i-squad { color:#b497ff; }
+.primary .icon:not(.i-coin) { color:inherit; }
 .new:after {
     content:""; position:absolute; background:#ff615d; border:2px solid #101744;
     width:10px; height:10px; right:0; top:-3px; border-radius:50%;
 }
+kbd { padding:1px 6px; border:1px solid #6a7cc4; border-radius:4px; background:#0b1238; color:#d5dfff; font:bold 12px Consolas,monospace; }
+.skip-link { position:fixed; z-index:10; top:10px; left:10px; transform:translateY(-160%); padding:12px; border-radius:6px; background:#fff; color:#080d32; }
+.skip-link:focus { transform:translateY(0); }
 header {
     display:flex; align-items:center; gap:18px; padding:var(--pad) calc(var(--pad)*1.28);
 }
 .tools { margin-left:auto; display:flex; gap:12px; }
 [data-screen=entry] header { position:absolute; right:0; top:0; z-index:1; }
+/* Can theo mep tren: thong bao day lam trang dai them thi cac nut phia tren van dung yen duoi con tro */
 main {
-    flex:1; width:100%; display:flex; justify-content:center; align-items:center;
-    padding:24px 6vw 40px;
+    flex:1; width:100%; display:flex; justify-content:center; align-items:flex-start;
+    padding:24px 6vw 24px;
 }
 [data-screen=entry] main,[data-screen=hangar] main { justify-content:flex-start; padding-left:7.2vw; }
+[data-screen=entry] main { align-items:center; }
+[data-screen=hangar] main { padding-top:clamp(24px,11vh,120px); }
 .entry { width:36vw; max-width:580px; min-width:410px; display:grid; justify-items:center; gap:clamp(24px,4.5vh,55px); }
 h1 { width:106%; }
 .wordmark { width:100%; display:block; image-rendering:pixelated; filter:drop-shadow(0 6px 0 #080b2d); }
+.panel { position:relative; }
 .panel,dialog {
-    position:relative; background:linear-gradient(135deg,#172456fa,#11183efb 55%,#101537fa);
+    background:linear-gradient(135deg,#172456fa,#11183efb 55%,#101537fa);
     border:2px solid #596abb; padding:clamp(20px,2.6vw,38px);
     box-shadow:0 0 0 4px #070b2afc,0 6px 0 3px #090e29,0 18px 50px #05051f73,inset 0 2px #778def40;
     border-radius:13px;
 }
-.auth { width:87%; max-width:446px; padding:0; overflow:hidden; }
-.tabs { display:flex; background:#090e2c; }
+.auth { width:87%; max-width:446px; }
+.auth:not(.restoring) { padding:0; }
+.tabs { display:flex; background:#090e2c; border-radius:11px 11px 0 0; }
 .tabs button {
-    flex:1; border:0; border-radius:0; box-shadow:none;
+    flex:1; border:0; border-radius:11px 0 0; box-shadow:none;
     background:none; color:#97a5d3; text-transform:uppercase; font-size:16px; font-weight:900;
     min-height:60px; letter-spacing:1.5px; border-bottom:3px solid #2d386f;
 }
+.tabs button:last-child { border-radius:0 11px 0 0; }
 .tabs button.selected {
     color:var(--blue); background:linear-gradient(#16265a,#1f356c);
     border-color:#57e3ff; text-shadow:0 0 18px #25d1ff6e;
 }
-.tabs button:hover:enabled,.link:hover:enabled { transform:none; }
+.tabs button:focus-visible { outline-offset:-5px; }
+.tabs button:hover,.link:hover { transform:none; }
 form { display:grid; gap:22px; }
 #account { padding:clamp(21px,2vw,32px) clamp(24px,2.2vw,36px) clamp(30px,2.6vw,42px); }
 label { display:block; color:#cedbff; text-transform:uppercase; font-weight:bold; letter-spacing:1.5px; font-size:13px; }
-.field { display:flex; align-items:center; position:relative; margin-top:9px; }
-input {
-    background:#090e2c; border:2px solid #394982; width:100%; padding:0 15px;
-    height:52px; border-radius:6px; font-size:16px; font-weight:500; letter-spacing:normal;
-    box-shadow:inset 0 3px #030a23; color:white; min-width:0;
-}
-input:focus-visible { outline:0; border-color:var(--blue); box-shadow:0 0 0 3px #44bdff20; }
-input::placeholder { color:#8491bd; }
+input,.field { background:#090e2c; border:2px solid #394982; border-radius:6px; height:52px; box-shadow:inset 0 3px #030a23; }
+input { width:100%; min-width:0; padding:0 15px; font-size:16px; font-weight:500; letter-spacing:normal; color:white; }
+input::placeholder { color:#8f9cca; }
 label > input { margin-top:10px; }
-.field input { padding:0 44px 0 49px; }
-.field>.icon { position:absolute; left:16px; width:20px; height:20px; color:#839cdf; }
-.field .tool { position:absolute; right:3px; background:none; border:0; box-shadow:none; color:#99aee9; }
+.field { display:flex; align-items:center; gap:12px; margin-top:9px; padding-left:14px; }
+.field:focus-within { border-color:var(--blue); box-shadow:0 0 0 3px #44bdff40; }
+.field input { height:100%; padding:0; border:0; background:none; box-shadow:none; }
+.field input:focus-visible { outline:0; }
+.field input:-webkit-autofill { -webkit-text-fill-color:white; box-shadow:inset 0 0 0 99px #090e2c; }
+.field .icon { width:20px; height:20px; color:#839cdf; }
+.field .tool { flex-shrink:0; background:none; border:0; box-shadow:none; }
+.field .tool:focus-visible { outline-offset:-5px; }
 #account .primary { min-height:54px; margin-top:5px; font-size:18px; letter-spacing:1.6px; }
 #account .primary .icon { width:19px; }
-#auth-error { color:#ff9b99; font-size:14px; }
+#auth-error { color:#ff9b99; font-size:14px; line-height:1.5; overflow-wrap:anywhere; }
 #auth-error:empty { display:none; }
 footer {
-    position:fixed; left:calc(var(--pad)*1.28); bottom:var(--pad); display:flex; align-items:center;
-    color:#e0e6ff; font-size:14px; font-weight:bold; gap:10px; text-shadow:0 2px 4px #030821;
-    background:#060a27cc; box-shadow:0 0 17px 10px #060a2780; border-radius:6px;
+    align-self:center; display:flex; align-items:center; gap:10px; margin:0 0 10px; padding:4px 10px;
+    color:#e0e6ff; font-size:12px; font-weight:bold; background:#060a27cc; border-radius:6px;
 }
-.signal { width:9px; height:9px; background:#ff8362; box-shadow:0 0 10px #ff6262; }
-.online { background:#62ffac; box-shadow:0 0 12px #36e992; }
-body:not([data-screen=entry]) footer { display:none; }
+[data-screen=entry] footer { position:fixed; left:calc(var(--pad)*1.28); bottom:var(--pad); font-size:14px; }
+.signal { width:9px; height:9px; background:#ff8362; box-shadow:0 0 6px #ff6262; }
+.online .signal { background:#62ffac; box-shadow:0 0 6px #36e992; }
+/* Phan lon lenh xong trong vai ms: chi bao ban khi nguoi choi that su phai cho */
+.busy { visibility:hidden; color:var(--muted); }
+.working .busy { visibility:visible; transition:visibility 0s .3s; }
+.working dialog button { opacity:.5; cursor:progress; transition:opacity 0s .3s; }
 .pilot,.coins,.bank,.stat,.actions,.section,h2,h3,.capacity,.row,.row>div { display:flex; align-items:center; }
-.pilot { gap:12px; text-shadow:0 2px 3px var(--night); min-width:0; }
+.pilot { gap:12px; min-width:0; padding-right:10px; background:#060a27b3; border-radius:8px; }
 .pilot>div { min-width:0; }
-.pilot strong,.pilot small { display:block; white-space:nowrap; text-overflow:ellipsis; overflow:hidden; }
-.pilot strong { font-size:21px; }
+.pilot strong,.pilot small { display:block; overflow-wrap:anywhere; }
+.pilot strong { font-size:21px; line-height:1.2; }
 .pilot small { color:#c8d8ff; }
 .pilot .sprite { width:58px; flex-shrink:0; }
 .coins { justify-content:center; color:var(--gold); font-weight:900; gap:7px; text-shadow:0 2px 1px #251328; white-space:nowrap; }
+p .coins { display:inline-flex; vertical-align:bottom; }
 .bank { padding:7px 13px; background:#11173ef7; font-size:18px; min-height:42px; }
 .bank .i-plus { width:16px; color:#93ffcc; }
-nav { display:flex; justify-content:center; gap:10px; padding:18px 20px clamp(24px,5vh,58px); }
-@media(min-width:761px) {
-    nav { position:sticky; bottom:0; z-index:1; }
-}
+nav { position:sticky; bottom:0; z-index:1; display:flex; justify-content:center; gap:10px; padding:10px 20px clamp(18px,3.4vh,38px); background:linear-gradient(transparent,#060a27e6 45%); }
 nav:empty { display:none; }
 nav button {
-    min-width:clamp(112px,12vw,174px); min-height:64px; font-size:17px; gap:12px;
+    min-width:clamp(104px,11.5vw,166px); min-height:64px; font-size:17px; gap:12px; padding-inline:8px;
     border-color:#5369b8; background:linear-gradient(#1a295b,#11173c);
     box-shadow:0 0 0 3px #050724, 0 5px 0 2px #080b25,inset 0 3px #3e518944;
 }
@@ -150,19 +174,19 @@ h2 { font-size:clamp(22px,2vw,30px); font-weight:900; gap:13px; letter-spacing:1
 h2 .icon { width:1.16em; }
 h3 { font-size:19px; gap:9px; overflow-wrap:anywhere; }
 h4 { color:var(--muted); margin:24px 0 6px; }
-p { line-height:1.55; margin:14px 0 20px; color:#cfdaff; }
+p { line-height:1.55; margin:14px 0 20px; color:#cfdaff; overflow-wrap:anywhere; }
 small { display:block; color:var(--muted); font-size:14px; line-height:1.5; font-weight:500; }
+h3 small,.events small { white-space:nowrap; }
 .section { justify-content:space-between; gap:18px; margin-bottom:20px; }
-.section .tool { min-height:36px; width:36px; }
 .section .coins { font-size:18px; }
 .deck { width:clamp(375px,35vw,495px); }
 .stat { gap:11px; min-height:44px; font-weight:bold; color:#d0dbff; }
-.stat strong { margin-left:auto; color:#fff; }
+.stat strong { margin-left:auto; color:#fff; text-align:right; }
 .rule { height:2px; margin:13px auto; background:var(--line); }
 .meter { background:#070c2c; border:2px solid #070d2e; height:16px; position:relative; margin:0 0 6px; }
 .meter div { background:linear-gradient(#94ffcd 20%,#35e7a1 20% 75%,#159b86 75%); height:100%; }
 .meter:after { content:""; position:absolute; inset:0; background:repeating-linear-gradient(90deg,transparent 0 calc(10% - 3px),#0c153460 calc(10% - 3px) 10%); }
-.actions { gap:14px; margin:20px 0 5px; }
+.actions { flex-wrap:wrap; gap:14px; margin:20px 0 5px; }
 .actions button { flex:1; }
 .minor { font-size:14px; padding:7px 13px; min-height:38px; }
 .danger { color:#ffabab; }
@@ -177,9 +201,15 @@ small { display:block; color:var(--muted); font-size:14px; line-height:1.5; font
 .row>div small { width:100%; }
 .row button,.row>small { flex-shrink:0; }
 .row .i-user { color:var(--muted); }
+.who { display:flex; align-items:center; gap:8px; min-width:0; }
+.state { padding:1px 9px; border-radius:20px; font-size:13px; background:#2a2147; color:#ffb6a3; white-space:nowrap; }
+.state.ready { background:#123b43; color:#7ff2cd; }
+.state.away { background:#1b2247; color:var(--muted); }
+.rivals,.history { margin-top:26px; }
+.waiting { padding:12px 14px; border-left:4px solid var(--gold); background:#0b1438; }
 .empty { color:var(--muted); }
 .chests,.products,.attacks,.choices { display:grid; gap:16px; }
-.chests,.products,.attacks { grid-template-columns:repeat(3,minmax(0,1fr)); }
+.chests,.products { grid-template-columns:repeat(3,minmax(0,1fr)); }
 .chests { margin-top:22px; }
 .crate,.product { display:flex; flex-direction:column; align-items:center; gap:12px; padding:27px 10px; }
 .crate { background:radial-gradient(ellipse at 50% 28%,#72454b,#121c45 64%); }
@@ -190,6 +220,7 @@ small { display:block; color:var(--muted); font-size:14px; line-height:1.5; font
 .crate h3 { font-size:22px; }
 .crate span:last-child { margin-top:10px; color:var(--blue); }
 .choices { grid-template-columns:1fr 1fr; }
+.choices button { overflow-wrap:anywhere; }
 .question { font-size:18px; }
 .prize { text-align:center; }
 .prize .sprite { width:112px; }
@@ -200,47 +231,114 @@ small { display:block; color:var(--muted); font-size:14px; line-height:1.5; font
 .product>.icon { width:36px; height:36px; filter:drop-shadow(0 3px 0 #090a30); }
 .product.POWER>.icon { color:#70fbbf; }
 .product.ARMOR_REINFORCED>.icon { color:#ffc555; }
-.product button { margin-top:auto; width:90%; }
-.won { background:#123b43; border-color:#53eec5; }
-.outcome h3 { margin-bottom:5px; }
+.product button { flex-wrap:wrap; margin-top:auto; width:90%; }
+.shop-tip { font-size:14px; }
+
+table { width:100%; border-collapse:collapse; font-size:14px; }
+th,td { padding:8px 6px; border-bottom:1px solid var(--line); text-align:right; white-space:nowrap; }
+th:first-child,th[scope=row],.name { text-align:left; }
+th[scope=row],.squad { white-space:normal; overflow-wrap:anywhere; }
+thead th { color:var(--muted); font-weight:500; }
+.squad { padding-top:14px; color:var(--blue); }
+.own { color:var(--gold); }
+.board th:first-child,.board td:first-child { width:2.4em; padding-right:12px; text-align:right; }
+.choice { display:flex; flex-wrap:wrap; gap:7px; margin:12px 0; }
+.choice button { padding-inline:8px; }
+.choice .selected { border-color:#70e8ff; background:#24427a; }
+.match { border-bottom:1px solid var(--line); }
+.match summary { display:flex; align-items:center; gap:14px; padding:12px 4px; border-radius:6px; cursor:pointer; font-weight:bold; overflow-wrap:anywhere; }
+.match summary:hover { background:#1b2a61; }
+.match summary strong { flex:0 0 5.6em; color:var(--muted); }
+.match .Won { color:#7ff2cd; }
+.match .Lost { color:#ffabab; }
+.match summary span { min-width:0; }
+.match summary:after { content:""; margin:0 6px 0 auto; border:6px solid transparent; border-left-color:var(--muted); border-right:0; }
+.match[open] summary:after { transform:rotate(90deg); }
+.match[open] { padding-bottom:14px; }
+.facts { display:flex; flex-wrap:wrap; gap:4px 18px; margin:8px 0; font-size:14px; }
+.outcome { margin-top:0; padding:20px; }
+.outcome.won { background:#123b43; border-color:#53eec5; }
+.outcome>h3 { font-size:26px; }
+.outcome p { margin:8px 0 10px; }
+.outcome .actions button { flex:0 1 auto; }
+.outcome .actions p { width:100%; margin:0; }
+
+.turn-banner { display:flex; align-items:center; justify-content:space-between; gap:16px; padding:12px 16px; margin-bottom:16px; border:2px solid #596abb; border-radius:7px; background:#0b1438; }
+.turn-banner>div { min-width:0; }
+.turn-banner strong,.turn-banner small { display:block; overflow-wrap:anywhere; }
+.turn-banner .name { display:inline-block; max-width:calc(100% - 6.2em); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; vertical-align:bottom; }
+.turn-banner.your-turn { background:#173c4b; border-color:#64e7ba; }
+#turn-clock { font:bold 24px Consolas,monospace; color:var(--gold); flex-shrink:0; }
 .arena .columns h3 { color:var(--blue); margin-bottom:12px; }
 .arena .enemy h3 { color:#ff9387; }
-.pilot-card { display:flex; width:100%; padding:10px; text-align:left; margin-top:8px; }
-.pilot-card>span { flex:1; min-width:0; overflow-wrap:anywhere; }
-.pilot-card .sprite { width:22%; max-width:74px; }
+.pilot-card {
+    position:relative; display:flex; align-items:center; justify-content:flex-start; gap:.6em; width:100%; min-width:0; margin-top:10px; padding:10px;
+    text-align:left; font-weight:bold; background:#101946; border:2px solid var(--line); border-radius:7px;
+}
+.pilot-info { flex:1; min-width:0; overflow-wrap:anywhere; }
+.pilot-info strong { display:block; }
+.pilot-card .sprite { width:22%; max-width:74px; flex-shrink:0; }
 .pilot-card .meter { height:10px; margin:5px 0; }
-.arena .columns>div:first-child button { opacity:1; background:#101946; border-color:var(--line); }
 .enemy .sprite { transform:scaleX(-1); }
 .pilot-card.focus { border-color:var(--gold); background:#3d2b48; }
-.attacks button { flex-wrap:wrap; gap:5px 10px; }
-.attacks small { width:100%; }
-.latest { margin-top:17px; text-align:center; }
+.pilot-card.active-pilot { outline:2px solid var(--blue); outline-offset:2px; }
+.pilot-card.active-pilot:focus-visible { outline:3px solid #ffdf89; }
+.pilot-card.disabled-ship { border-style:dashed; }
+.pilot-card.disabled-ship .sprite { filter:grayscale(1); opacity:.4; }
+.pilot-card.shielded { box-shadow:0 0 0 2px #2aa9d8,inset 0 0 22px #2fb8ff59; }
+/* Nam tren vien the: khien bat hay tat thi cac nut ban ben duoi van o nguyen cho */
+.pilot-info .shield { position:absolute; z-index:1; top:-10px; right:8px; display:flex; align-items:center; gap:5px; padding:0 7px; border-radius:6px; background:#0c3a57; color:#8eecff; font-weight:bold; }
+.target { margin:14px 0; }
+.attacks { grid-template-columns:repeat(4,minmax(0,1fr)); }
+.attacks button { flex-wrap:wrap; align-content:center; gap:5px 10px; padding-inline:10px; }
+.attacks small { width:100%; color:inherit; }
+.attacks kbd { margin-left:7px; }
+.combat-feed { margin-top:18px; border-top:1px solid var(--line); padding-top:12px; }
+.combat-feed h3 { font-size:15px; }
+.events li { margin:7px 0; font-size:14px; line-height:1.45; color:#cfdaff; overflow-wrap:anywhere; }
+.events li:first-child { color:#ffdf89; }
+.events small { display:inline; margin-right:4px; font-size:inherit; }
+.hit-fx { animation:hit-flash .65s ease-out; }
+.block-fx { animation:block-flash .8s ease-out; }
+.defend-fx { animation:raise-shield .8s ease-out; }
+.fire-fx .sprite { animation:fire-pulse .45s ease-out; }
+.damage-fx { position:absolute; z-index:2; top:3px; right:4px; padding:5px 8px; border-radius:4px; background:#472238; color:#fff; font-size:12px; pointer-events:none; animation:float-damage 1.6s ease-out forwards; }
+.block-fx .damage-fx { background:#10465f; }
+.shielded .damage-fx { top:14px; }
+@keyframes hit-flash { 0%,35% { box-shadow:inset 0 0 25px #ff7257; transform:translateX(2px); } 100% { box-shadow:none; transform:none; } }
+@keyframes block-flash { 0%,40% { box-shadow:0 0 0 5px #8eecff,inset 0 0 30px #57d6ff; } 100% { box-shadow:0 0 0 0 #8eecff00; } }
+@keyframes raise-shield { 0% { box-shadow:0 0 0 14px #8eecff00; } 50% { box-shadow:0 0 0 6px #8eecff,inset 0 0 34px #57d6ff; } }
+@keyframes fire-pulse { 35% { filter:brightness(2); scale:1.12; } }
+@keyframes float-damage { 0% { transform:translateY(12px); opacity:1; } 80% { transform:none; opacity:1; } 100% { transform:translateY(-5px); opacity:0; } }
+@keyframes vanish { to { visibility:hidden; } }
+
 dialog { color:white; width:min(455px,90vw); max-height:85dvh; padding:28px; overflow-wrap:anywhere; }
 dialog::backdrop { background:#010521a8; backdrop-filter:blur(5px); }
 dialog h2 { font-size:21px; }
 dialog .section { border-bottom:2px solid var(--line); padding-bottom:16px; }
+dialog .actions { margin-top:24px; }
 .guide h3 { color:white; font-size:17px; }
 .guide p { margin-top:5px; font-size:15px; }
 .note { padding:12px 0; border-bottom:1px solid var(--line); }
-#toast { display:none; }
+/* Dat o mep tren: goc duoi la noi cac nut danh, phong thu va bo luot */
 #toast.visible {
-    position:fixed; z-index:5; bottom:22px; left:50%; transform:translateX(-50%); padding:15px 24px;
-    display:block; background:#0c163b; border:2px solid #53ebbf; border-radius:8px;
-    box-shadow:0 5px 0 #0b0d27; font-weight:bold; max-width:90vw; width:max-content; pointer-events:none;
+    position:fixed; z-index:5; top:calc(14px + env(safe-area-inset-top)); left:50%; transform:translateX(-50%); padding:13px 22px;
+    background:#0c163b; border:2px solid #53ebbf; border-radius:8px;
+    box-shadow:0 5px 0 #0b0d27; font-weight:bold; max-width:92vw; width:max-content; pointer-events:none;
     overflow-wrap:anywhere; text-align:center;
 }
 #toast.error { border-color:#fb8880; }
-body:not([data-screen=entry]) > #toast { bottom:clamp(110px,15vh,150px); }
+
 @media(max-height:850px) {
     .entry { gap:20px; }
     h1 { width:min(98%,460px); }
     #account { gap:16px; padding:19px 24px 25px; }
     .tabs button { min-height:49px; }
-    input { height:46px; }
+    input,.field { height:46px; }
     #account .primary { min-height:48px; }
     main { padding-top:10px; padding-bottom:15px; }
     header { padding:14px 24px; }
-    nav { padding-bottom:18px; }
+    nav { padding-bottom:14px; }
     nav button { min-height:54px; }
     .deck,.wide { padding:20px 24px; }
     .stat { min-height:38px; }
@@ -249,7 +347,7 @@ body:not([data-screen=entry]) > #toast { bottom:clamp(110px,15vh,150px); }
     .capacity { margin-bottom:12px; }
     .products { gap:12px; }
     .product>.icon { width:31px; height:31px; }
-    .wide .link { margin-top:8px; }
+    .wide>.link { margin-top:8px; }
 }
 @media(max-width:990px) {
     .sky { background-position:74% center; }
@@ -257,6 +355,8 @@ body:not([data-screen=entry]) > #toast { bottom:clamp(110px,15vh,150px); }
     main { padding-inline:4vw; }
     .entry { min-width:380px; }
     .tools { gap:7px; }
+    nav { gap:8px; padding-inline:10px; }
+    nav button { font-size:15px; gap:8px; }
     .product button { width:100%; padding:6px; }
     .columns { gap:18px; }
     .columns>div+div { padding-left:18px; }
@@ -270,23 +370,22 @@ body:not([data-screen=entry]) > #toast { bottom:clamp(110px,15vh,150px); }
     [data-screen=entry] header { padding:13px 15px; }
     .entry { width:min(425px,100%); min-width:0; gap:22px; }
     .entry h1,.auth { width:100%; }
-    footer { position:static; align-self:center; padding:4px; margin:0 0 12px; font-size:12px; }
+    [data-screen=entry] footer { position:static; font-size:12px; }
     .tabs button { min-height:50px; font-size:14px; }
     #account { gap:15px; padding:18px 21px 26px; }
     #account .primary { font-size:16px; min-height:47px; }
-    input { height:46px; }
+    input,.field { height:46px; }
     .field { margin-top:6px; }
     header { flex-wrap:wrap; gap:12px; padding:15px; }
-    .pilot { max-width:55%; gap:8px; }
+    .pilot { flex:1 1 180px; gap:8px; }     /* Hep hon the thi hang nut xuong dong, khong bop ten */
     .pilot .sprite { width:40px; }
     .pilot strong { font-size:17px; }
-    .tool { width:38px; min-height:38px; }
-    .bank { margin-left:auto; font-size:15px; padding:5px 10px; min-height:38px; }
+    .bank { font-size:15px; padding:5px 10px; }
     .tools { gap:10px; }
     .deck { width:min(440px,100%); }
     [data-screen=hangar] main { justify-content:center; padding-top:18vh; }
-    nav { position:sticky; bottom:0; z-index:1; gap:5px; padding:10px 7px 16px; background:#090e30f5; }
-    nav button { flex:1; min-width:0; min-height:58px; font-size:12px; padding:7px 2px; flex-direction:column; gap:4px; }
+    nav { gap:5px; padding:10px 7px max(12px,env(safe-area-inset-bottom)); background:#090e30f5; }
+    nav button { flex:1; min-width:0; min-height:58px; font-size:12px; padding:7px 0; flex-direction:column; gap:4px; }
     nav .icon { width:22px; height:22px; }
     .products { grid-template-columns:1fr 1fr; gap:9px; }
     .product { padding:12px 6px; gap:10px; }
@@ -300,13 +399,6 @@ body:not([data-screen=entry]) > #toast { bottom:clamp(110px,15vh,150px); }
     .crate span:last-child { margin:0; font-size:13px; }
     .columns { grid-template-columns:1fr; }
     .columns>div + div { border-left:none; padding:18px 0 0; border-top:2px solid var(--line); }
-    .arena .columns { grid-template-columns:1fr 1fr; gap:9px; }
-    .arena .columns>div+div { padding:0; border:none; }
-    .pilot-card,.attacks button { flex-direction:column; font-size:14px; padding:8px 3px; gap:2px; text-align:center; }
-    .pilot-card span { width:100%; }
-    .pilot-card .sprite { width:40px; }
-    .arena small { font-size:12px; }
-    .attacks { gap:6px; }
     .panel:not(.auth),dialog { padding:18px 16px; }
     .stat { font-size:14px; gap:6px; min-height:40px; }
     h2 { font-size:20px; gap:8px; }
@@ -314,17 +406,49 @@ body:not([data-screen=entry]) > #toast { bottom:clamp(110px,15vh,150px); }
     .actions button { padding:9px; font-size:14px; }
     .section { gap:9px; }
     .choices { grid-template-columns:1fr; gap:10px; }
+    .arena .section { margin-bottom:10px; }
+    .arena .columns { grid-template-columns:repeat(2,minmax(0,1fr)); gap:9px; }
+    .arena .columns>div+div { padding:0; border:none; }
+    .arena .columns h3 { margin-bottom:0; font-size:15px; }
+    .pilot-card { padding:6px; gap:6px; margin-top:8px; font-size:14px; }
+    .pilot-card .sprite { width:28px; }
+    .arena small { font-size:12px; line-height:1.35; }
+    .turn-banner { gap:7px; padding:9px 11px; margin-bottom:10px; font-size:14px; }
+    .target { margin:9px 0; font-size:14px; }
+    .attacks { gap:6px; }
+    .attacks button { flex-direction:column; flex-wrap:nowrap; justify-content:center; gap:2px; padding:7px 2px; font-size:13px; text-align:center; }
+    .attacks .count { display:block; }
+    .arena .actions { margin-top:9px; }
+    kbd[aria-hidden] { display:none; }
+}
+@media(max-width:480px) {
+    header { gap:8px; padding:10px; }
+    .pilot { flex:1; }
+    .tools { width:100%; justify-content:center; gap:5px; }
+    main { padding-inline:10px; }
+    .minor,.actions button,.choices button,.link,.bank { min-height:44px; }
+    .panel:not(.auth),dialog { padding:14px 12px; }
+    /* Du hai dong: nut ban khong nhay cho khi doi luot hay khi giap tut xuong duoi 1,000 */
+    .turn-banner { min-height:71px; }
+    .turn-banner .name { max-width:100%; }
+    .pilot-info small { min-height:2.7em; }
+    .pilot-info .shield { min-height:0; }
+    .pilot-card .damage-fx { top:auto; bottom:2px; padding:0 8px; }     /* Khong che ten phi cong */
+    .products { grid-template-columns:minmax(0,1fr); }
+    .row { flex-wrap:wrap; gap:8px 15px; }
+    .match summary { gap:8px; }
+}
+@media(max-width:350px) {
+    #account { padding-inline:14px; }
+    nav { gap:3px; padding-inline:4px; }
+    nav button { font-size:11px; }
+    .attacks { grid-template-columns:repeat(2,minmax(0,1fr)); }
 }
 @media(max-height:580px) and (min-width:761px) {
     .entry h1 { width:80%; }
-    footer { position:static; margin:12px 30px; align-self:flex-start; }
+    [data-screen=entry] footer { position:static; margin:12px 30px; align-self:flex-start; }
 }
 @media(prefers-reduced-motion:reduce) {
-    *,*::before,*::after { animation:none!important; transition:none!important; }
+    *,*::before,*::after { animation:none!important; transition-duration:0s!important; }
+    .damage-fx { animation:vanish 2.5s step-end forwards!important; }
 }
-
-.turn-banner { display:flex; align-items:center; justify-content:space-between; gap:16px; padding:12px 16px; margin-bottom:16px; border:2px solid #596abb; border-radius:7px; background:#0b1438; }
-.turn-banner strong { display:block; overflow-wrap:anywhere; }
-.turn-banner.your-turn { background:#173c4b; border-color:#64e7ba; }
-#turn-clock { font: bold 24px Consolas,monospace; color:#ffcf46; flex-shrink:0; }
-.pilot-card.active-pilot { outline:2px solid #63e5ff; outline-offset:2px; }

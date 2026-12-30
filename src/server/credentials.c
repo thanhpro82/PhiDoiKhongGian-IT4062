@@ -12,29 +12,34 @@ typedef LONG (WINAPI *CloseAlg)(void *, ULONG);
 typedef LONG (WINAPI *Derive)(void *, PUCHAR, ULONG, PUCHAR, ULONG, ULONGLONG, PUCHAR, ULONG, ULONG);
 typedef LONG (WINAPI *RandomBytes)(void *, PUCHAR, ULONG, ULONG);
 
-static HMODULE cng(void) {
-    static HMODULE dll;
-    if (!dll) dll = LoadLibraryExA("bcrypt.dll", NULL, 0x800); /* SYSTEM32 */
-    return dll;
+static OpenAlg open_alg;
+static CloseAlg close_alg;
+static Derive derive_key;
+static RandomBytes gen_random;
+
+int credentials_init(void) {
+    HMODULE dll = LoadLibraryExA("bcrypt.dll", NULL, 0x800); /* SYSTEM32 */
+    if (!dll) return 0;
+    open_alg   = (OpenAlg)(void *)GetProcAddress(dll, "BCryptOpenAlgorithmProvider");
+    close_alg  = (CloseAlg)(void *)GetProcAddress(dll, "BCryptCloseAlgorithmProvider");
+    derive_key = (Derive)(void *)GetProcAddress(dll, "BCryptDeriveKeyPBKDF2");
+    gen_random = (RandomBytes)(void *)GetProcAddress(dll, "BCryptGenRandom");
+    return open_alg && close_alg && derive_key && gen_random;
 }
 static int random_bytes(unsigned char *buf, int n) {
-    RandomBytes gen = cng() ? (RandomBytes)GetProcAddress(cng(), "BCryptGenRandom") : NULL;
-    return gen && gen(NULL, buf, n, 2) == 0;
+    return gen_random && gen_random(NULL, buf, (ULONG)n, 2) == 0;
 }
 static int derive(const char *pass, unsigned char *salt, unsigned char *key) {
-    if (!cng()) return 0;
-    OpenAlg open = (OpenAlg)GetProcAddress(cng(), "BCryptOpenAlgorithmProvider");
-    CloseAlg close_alg = (CloseAlg)GetProcAddress(cng(), "BCryptCloseAlgorithmProvider");
-    Derive pbkdf = (Derive)GetProcAddress(cng(), "BCryptDeriveKeyPBKDF2");
     void *alg;
-    if (!open || !close_alg || !pbkdf || open(&alg, L"SHA256", NULL, 8)) return 0;
-    LONG status = pbkdf(alg, (PUCHAR)pass, strlen(pass), salt, 16, ITERATIONS, key, 32, 0);
+    if (!open_alg || open_alg(&alg, L"SHA256", NULL, 8) != 0) return 0;
+    LONG status = derive_key(alg, (PUCHAR)pass, (ULONG)strlen(pass), salt, 16, ITERATIONS, key, 32, 0);
     close_alg(alg, 0);
     return status == 0;
 }
 #else
 #include <openssl/evp.h>
 #include <openssl/rand.h>
+int credentials_init(void) { return RAND_status() == 1; }
 static int random_bytes(unsigned char *buf, int n) { return RAND_bytes(buf, n) == 1; }
 static int derive(const char *pass, unsigned char *salt, unsigned char *key) {
     return PKCS5_PBKDF2_HMAC(pass, -1, salt, 16, ITERATIONS, EVP_sha256(), 32, key) == 1;
@@ -55,6 +60,12 @@ int make_token(char out[49]) {
     if (!random_bytes(bytes, sizeof(bytes))) return 0;
     hex(out, bytes, sizeof(bytes));
     return 1;
+}
+
+int random_bit(void) {
+    unsigned char byte = 0;
+    random_bytes(&byte, 1);
+    return byte & 1;
 }
 
 int hash_password(const char *password, char out[128]) {
@@ -86,4 +97,9 @@ int verify_password(const char *password, const char *encoded) {
     volatile unsigned diff = 0;
     for (int i = 0; i < 64; ++i) diff |= actual[i] ^ p[i];
     return diff == 0;
+}
+
+void wipe_secret(void *data, size_t size) {
+    volatile unsigned char *p = data;
+    while (size--) *p++ = 0;
 }

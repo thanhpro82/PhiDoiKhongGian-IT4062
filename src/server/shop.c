@@ -24,6 +24,29 @@ static int save_purchase(GameServer *gs, ClientSession *cli, const Ship *ship, i
     return 1;
 }
 
+/* Moi muc: <ten> <gia> <so luong nhan duoc> <sat thuong moi phat, 0 neu khong phai vu khi> */
+void cmd_shop_list(ClientSession *cli) {
+    static const struct { const char *name; int cost, amount, damage; } ITEMS[] = {
+        { "AMMO30", COST_AMMO30_BOX, AMMO30_PER_BOX, DAM_CANNON30 },
+        { "LASER", COST_LASER_CANNON, 1, DAM_LASER },
+        { "POWER", COST_LASER_POWER, LASER_SHOTS_PER_POWER, DAM_LASER },
+        { "MISSILE", COST_MISSILE, 1, DAM_MISSILE },
+        { "ARMOR_BASIC", COST_ARMOR_BASIC, ARMOR_BASIC_VAL, 0 },
+        { "ARMOR_REINFORCED", COST_ARMOR_REINFORCED, ARMOR_REINFORCED_VAL, 0 },
+        { "REPAIR", COST_REPAIR_PER_HP, 1, 0 },
+    };
+    char resp[512];
+    int used = snprintf(resp, sizeof(resp), "200 SHOP_LIST");
+    for (size_t i = 0; i < sizeof(ITEMS) / sizeof(ITEMS[0]); ++i)
+        used += snprintf(resp + used, sizeof(resp) - (size_t)used, " | %s %d %d %d",
+                         ITEMS[i].name, ITEMS[i].cost, ITEMS[i].amount, ITEMS[i].damage);
+    snprintf(resp + used, sizeof(resp) - (size_t)used,
+             " | LASER_EXTRA 0 0 %d | DEFEND 0 %d 0 | CANNON_SLOTS 0 %d 0 | REWARD_WIN %d | REWARD_BRONZE %d"
+             " | REWARD_SILVER %d | REWARD_GOLD %d\n", DAM_LASER_EXTRA, DEFEND_SHIELD, SHIP_MAX_CANNONS,
+             REWARD_BATTLE_WIN, REWARD_CHEST_BRONZE, REWARD_CHEST_SILVER, REWARD_CHEST_GOLD);
+    send_to_client(cli, resp);
+}
+
 void cmd_shop_buy(GameServer *gs, ClientSession *cli, const char *item) {
     if (cli->user_idx < 0) {
         send_to_client(cli, "401 Vui long dang nhap truoc!\n");

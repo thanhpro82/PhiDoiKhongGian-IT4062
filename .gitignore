@@ -1,8 +1,11 @@
 # Build outputs
 *.exe
 *.o
+*.obj
 /server
+/server_fast
 /client
+/client_fast
 *.out
 
 # IDE / OS files
@@ -13,3 +16,14 @@ Thumbs.db
 # Python
 __pycache__/
 *.pyc
+
+# Created by a running server
+data/.lock
+data/*.tmp
+data/history.txt
+data/battles/
+data/shared/
+data/vault/
+
+# Copies made for a demo (docs/DEMO.md)
+*.bak

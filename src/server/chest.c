@@ -94,7 +94,7 @@ void cmd_chest_open(GameServer *gs, ClientSession *cli, const char *tier_str) {
         send_to_client(cli, "400 Cu phap: CHEST_OPEN <BRONZE|SILVER|GOLD>\n");
         return;
     }
-    /* Khong cho "doi cau hoi": phai tra loi ruong dang mo truoc khi mo ruong moi */
+    /* Moi luc mot ruong, nen CHEST_ANSWER luon tra loi dung cau hoi dang hien */
     if (cli->active_question_idx >= 0 && cli->active_question_idx < gs->question_count) {
         send_to_client(cli, "409 Ban dang co 1 ruong chua tra loi! Hay dung CHEST_ANSWER truoc.\n");
         return;
@@ -110,7 +110,20 @@ void cmd_chest_open(GameServer *gs, ClientSession *cli, const char *tier_str) {
         return;
     }
 
-    cli->active_question_idx = candidates[rand() % count];
+    User *user = &gs->users[cli->user_idx];
+    int available[MAX_QUESTIONS], n = 0;
+    for (int i = 0; i < count; ++i)
+        if (!user->quiz_seen[candidates[i]]) available[n++] = candidates[i];
+    if (n == 0) {
+        for (int i = 0; i < count; ++i) {
+            user->quiz_seen[candidates[i]] = 0;
+            if (count == 1 || candidates[i] + 1 != user->quiz_last[tier])
+                available[n++] = candidates[i];
+        }
+    }
+    cli->active_question_idx = available[rand() % n];
+    user->quiz_seen[cli->active_question_idx] = 1;
+    user->quiz_last[tier] = cli->active_question_idx + 1;
     const QuizQuestion *entry = &gs->questions[cli->active_question_idx];
     char response[384];
     snprintf(response, sizeof(response), "200 QUESTION|%s|%d|%s\n",
