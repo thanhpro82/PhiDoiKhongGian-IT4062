@@ -26,7 +26,7 @@ Mỗi thành viên phụ trách một nhóm tệp, dùng chung đặc tả [PROT
 
 ## 2. Phần áp dụng kiến thức HW5 – HW8
 
-Năm dịch vụ mạng và các kỹ thuật dùng trong server game chưa gắn với issue nào, nên khi bảo vệ nhóm tự chia người trình bày. Bảng đối chiếu đầy đủ ở [HOMEWORK.md](HOMEWORK.md).
+Năm dịch vụ mạng và các kỹ thuật dùng trong server game chưa gắn với issue nào, nên khi bảo vệ nhóm tự chia người trình bày; cách chia gợi ý nằm ở [kịch bản thuyết trình](slides/script.md). Bảng đối chiếu đầy đủ ở [HOMEWORK.md](HOMEWORK.md).
 
 | Phần | Kiến thức | Tệp |
 |---|---|---|

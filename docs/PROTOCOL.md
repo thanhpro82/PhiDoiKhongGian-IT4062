@@ -46,7 +46,7 @@ Server: 200 ATTACK | Ban ban 'bob' bang LASER (Dam 400): giap hap thu 400, HP -0
 
 **Mật khẩu** lưu bằng PBKDF2-HMAC-SHA256, 600.000 vòng, salt 16 byte riêng cho từng tài khoản. Phép băm chạy trên các luồng riêng nên không làm chậm trận đấu của người khác; mỗi tài khoản chỉ được kiểm tra một mật khẩu tại một thời điểm.
 
-**Khôi phục phiên.** Khi một phiên đã xin vé bị mất mạng, server giữ chỗ trong **30 giây**: đội, trận đấu, lượt chơi còn nguyên. Client nối lại rồi gửi `RESUME <vé>`. Phiên chưa từng gửi `SESSION` mà mất mạng thì coi như đăng xuất.
+**Khôi phục phiên.** Khi một phiên đã xin vé bị mất mạng, server giữ chỗ của phi công trong đội và trong trận **30 giây**. Trận vẫn chạy tiếp trong lúc đó: tới lượt người vắng mà hết giờ thì mất lượt. Client nối lại rồi gửi `RESUME <vé>`. Phiên chưa từng gửi `SESSION` mà mất mạng thì coi như đăng xuất.
 - Mỗi lần dùng, vé được đổi. Vé cũ hết hiệu lực khi phiên mới gửi lệnh đầu tiên (tức là client chắc chắn đã nhận vé mới).
 - `401 Ve khong hop le hoac da het han`: chỗ đã mất, client mời người chơi đăng nhập lại.
 - `409 Phien nay van dang hoat dong …`: phiên đang hoạt động bình thường thì không ai lấy được, kể cả khi có vé. Nhưng cũng có thể server chỉ chưa biết kết nối cũ đã chết, nên client thử lại mỗi giây cho đủ 30 giây rồi mới bỏ cuộc.

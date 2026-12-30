@@ -131,7 +131,7 @@ Mở <http://127.0.0.1:8080> ở hai cửa sổ trình duyệt đặt cạnh nha
 | Bước | Cửa sổ | Làm | Phải thấy |
 |---|---|---|---|
 | 7.1 | W1, W2 | *Register*: `web1` và `web2`, mật khẩu `123456`, *Create pilot* | Vào thẳng Hangar, phía dưới có `Server online` |
-| 7.2 | W1 | Phím `3`, mở rương Gold, trả lời đúng | `You earned 2,000` |
+| 7.2 | W1 | Phím `3`, mở rương Gold, trả lời đúng, rồi `Esc` | `You earned 2,000` |
 | 7.3 | W1 | Phím `4`, mua Missile | Hộp thoại so sánh trước và sau: `Missiles 0 → 1`, `Coins 2,000 → 1,200` |
 | 7.4 | W1, W2 | Phím `2`, lập đội `Stars` và `Comets` | Tên đội hiện cạnh tên phi công |
 | 7.5 | W1, W2 | Phím `5`, *Ready up*; W1 *1v1 challenge*, W2 *Accept* | Cả hai vào trận: `TURN 1`, đồng hồ cùng đếm ngược |
@@ -148,7 +148,7 @@ Mở <http://127.0.0.1:8080> ở hai cửa sổ trình duyệt đặt cạnh nha
 
 ## 8. Trên nhiều máy (LAN hoặc VPN)
 
-Đây là mục kiểm tra cuối cùng của issue #15 và cần hai máy thật, nên kiểm thử tự động không làm thay được. Bốn bước dưới đây đã đạt giữa hai máy ảo nối bằng cáp ảo (`tests/test_lan.py`) và qua một mạng Tailscale thật ([báo cáo, mục 8.4](BAO_CAO.md#84-điều-chưa-kiểm-thử-được)).
+Đây là mục kiểm tra cuối cùng của issue #15 và cần hai máy thật, nên kiểm thử tự động không làm thay được. Bốn bước dưới đây đã đạt trong một mạng LAN ảo của Linux (`tests/test_lan.py`) và qua một mạng Tailscale thật ([báo cáo, mục 8.4](BAO_CAO.md#84-điều-chưa-kiểm-thử-được)).
 
 1. Máy A chạy `./server 5500` và `node play.mjs --lan 127.0.0.1 5500 8080`. Máy B mở địa chỉ mà A in ra, hoặc chạy `./client --find`.
 2. Mỗi máy một đội một người. Cả hai sẵn sàng, thách đấu, bắn vài phát rồi ghi lại HP, giáp, đạn và số lượt.

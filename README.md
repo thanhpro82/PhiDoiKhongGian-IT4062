@@ -143,6 +143,8 @@ docs/           tài liệu
 | Tài liệu | Nội dung |
 |---|---|
 | [BAO_CAO.md](docs/BAO_CAO.md) | Báo cáo đồ án: kiến trúc, thiết kế, kiểm thử, hạn chế |
+| [Slide thuyết trình](docs/slides/PhiDoiKhongGian.pptx) | 17 trang PowerPoint, lời nói nằm trong phần ghi chú; có [bản PDF](docs/slides/PhiDoiKhongGian.pdf) |
+| [Kịch bản thuyết trình](docs/slides/script.md) | Ai nói trang nào, lời nói từng trang, demo trực tiếp 4 phút, câu hỏi dự kiến |
 | [PROTOCOL.md](docs/PROTOCOL.md) | Đặc tả giao thức của server game |
 | [HOMEWORK.md](docs/HOMEWORK.md) | Kiến thức HW5 – HW8 nằm ở đâu và cách thử từng phần |
 | [docs/services/](docs/services/) | Giao thức và thiết kế của từng dịch vụ |

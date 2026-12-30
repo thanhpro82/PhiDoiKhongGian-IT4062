@@ -119,7 +119,7 @@ flowchart TD
 
 ### 3.3. Luồng băm mật khẩu
 
-PBKDF2 với 600.000 vòng mất khoảng 0,4 giây mỗi lần. Nếu tính ngay trong vòng `poll()`, mỗi lần có người đăng nhập là cả game đứng hình. Vì vậy vòng lặp chính chỉ xếp việc vào hàng đợi (mutex + semaphore), bốn luồng phụ tính, rồi đánh thức `poll()` bằng một byte gửi qua một cặp socket. Luồng phụ nhận bản sao dữ liệu và không chạm vào trạng thái game, nên trạng thái game vẫn chỉ có một luồng sở hữu.
+PBKDF2 với 600.000 vòng mất khoảng 0,3 – 0,4 giây mỗi lần. Nếu tính ngay trong vòng `poll()`, mỗi lần có người đăng nhập là cả game đứng hình. Vì vậy vòng lặp chính chỉ xếp việc vào hàng đợi (mutex + semaphore), bốn luồng phụ tính, rồi đánh thức `poll()` bằng một byte gửi qua một cặp socket. Luồng phụ nhận bản sao dữ liệu và không chạm vào trạng thái game, nên trạng thái game vẫn chỉ có một luồng sở hữu.
 
 ### 3.4. Mô hình dữ liệu
 
@@ -302,7 +302,7 @@ Thưởng nằm ở `accounts.txt` còn kết quả nằm ở `history.txt`. Đ�
 | Nhóm | Bộ kiểm thử | Kiểm tra điều gì |
 |---|---|---|
 | Luật chơi và dữ liệu | `test_team`, `test_battle`, `test_combat`, `test_records`, `test_economy` | Từng lệnh và từng lý do từ chối; bốn cách kết thúc trận; thưởng, thống kê, đấu lại; tệp dữ liệu sau khi `kill -9` giữa lúc ghi |
-| Phiên và độ bền | `test_sessions`, `test_recovery`, `test_expiry`, `test_e2e`, `test_lan` | Khóa tài khoản, khôi phục phiên, lệnh bị chia nhỏ hoặc dính nhau, client không đọc, rút cáp giữa nhiều máy ảo |
+| Phiên và độ bền | `test_sessions`, `test_recovery`, `test_expiry`, `test_e2e`, `test_lan` | Khóa tài khoản, khôi phục phiên, lệnh bị chia nhỏ hoặc dính nhau, client không đọc, rút cáp trong một mạng LAN ảo |
 | Giao diện | `test_client`, `test_demo`, `test_ui`, `test_browser` | Client thật được gõ phím qua đường ống, kể cả toàn bộ [DEMO.md](DEMO.md); cổng web; Chrome thật với cửa sổ rộng từ 320 đến 1280 px |
 | Năm dịch vụ | `test_services`, `test_portal`, `test_observer`, `test_vault`, `test_beacon`, `test_archive`, `test_plan` | Đúng giao thức và đúng mô hình đề yêu cầu; đường truyền mất, lặp, đảo, hỏng gói; dịch vụ chết hoặc bị phá |
 | Kiểm chéo | `test_monkey`, `test_docs` | Chơi ngẫu nhiên và so từng bước với một mô hình luật chơi viết độc lập bằng Python; lệnh, giá, liên kết trong tài liệu khớp với chương trình |
@@ -318,7 +318,7 @@ Lần chạy trên đúng bản mã này, ngày 30/12/2026, trên một máy tí
 | Windows 11 | 22 | 0 | 1: `test_lan`, cần mạng ảo của Linux | 103 giây |
 | Ubuntu 24.04 | 22 | 0 | 1: `test_browser`, máy này chỉ có Node.js 18 | 76 giây |
 
-- Trong lần chạy đó, `test_monkey` gửi khoảng 74.000 lệnh và chơi 78 trận ngẫu nhiên; mọi câu trả lời và mọi bước của trận đều khớp với mô hình viết độc lập.
+- Trong lần chạy đó, `test_monkey` gửi khoảng 74.000 lệnh và chơi 78 trận ngẫu nhiên; mọi câu trả lời đều có mã hợp lệ, còn từng lượt, từng phát bắn, kết quả, thống kê và số coin đều khớp với mô hình viết độc lập.
 
 ### 8.3. Số đo
 
@@ -347,7 +347,7 @@ Lần chạy trên đúng bản mã này, ngày 30/12/2026, trên một máy tí
 
 | Môi trường | Đã chơi | Cắt mạng 12 – 15 giây | Cắt hẳn |
 |---|---|---|---|
-| Các máy ảo trong một mạng LAN ảo (`test_lan.py`, chạy lại mỗi lần `make test` trên Linux) | 2v2 từ năm máy | tự trở lại đúng trận, đúng lượt | xử thua sau 40 giây |
+| Một mạng LAN ảo của Linux, mỗi máy là một network namespace (`test_lan.py`, chạy lại mỗi lần `make test` trên Linux) | 2v2 từ năm máy | tự trở lại đúng trận, đúng lượt | xử thua sau 40 giây |
 | Hai nút của một mạng Tailscale thật, nối trực tiếp | 2v2 bằng client, 1v1 bằng Chrome, PORTAL và VAULT | trở lại 1 – 2 giây sau khi có mạng | xử thua sau 40 giây |
 | Hai nút Tailscale đi vòng qua trạm chuyển tiếp ở Singapore, đo được khoảng 14 KB/s | 2v2 bằng client, 1v1 qua cổng web, mỗi lệnh 0,26 giây | chưa thử | chưa thử |
 
@@ -356,6 +356,7 @@ Trên đường đi vòng, trang web lúc đó không mở nổi vì ảnh nền
 **Những điều khác:**
 
 - Tường lửa thật và gói quảng bá UDP của `--find` trên Windows: chỉ thử trong một máy.
+- Điện thoại thật, Firefox, Safari và trình đọc màn hình: giao diện web chỉ được thử bằng Chrome, thu cửa sổ hẹp tới 320 điểm ảnh.
 - Các giới hạn dài (60 giây im lặng của VAULT, 10 phút của PORTAL) chỉ thử với mốc thời gian rút ngắn, không chờ đủ thời gian thật.
 - Đĩa đầy: thử trên Linux, chưa thử trên Windows.
 - Tên miền có nhiều bản ghi ngược: `gethostbyaddr()` của glibc chỉ trả về tên đầu tiên, nên BEACON cũng chỉ hiện một tên.
