@@ -1,0 +1,21 @@
+# Run at 2026-12-30T00:04:57 on Linux 6.6.87.2-microsoft-standard-WSL2 (x86_64), Python 3.12.3
+# Suite: Lost connections and parallel sign-in (#15, #16)
+# Result: PASSED in 28.7s
+
+--- tickets
+[PASS] Tickets: one use, no theft from a live session, lost replies and pulled cables survive
+--- match
+[PASS] No free shots at a reconnecting pilot; the result is delivered after the return
+[PASS] When both squads stay away the match is cancelled at the deadline
+[PASS] A squad that comes back after the other one left wins; viewers see the longer clock, once
+--- result
+[PASS] A result that went to a dead connection is sent again to the next one
+--- restless
+[PASS] Leaving and coming back without end is slowed down and does not wipe the log
+--- squad
+[PASS] In a squad nobody gets the turns of an absent pilot; leadership waits for the ticket to expire
+--- crowd
+[PASS] Parallel guessing is limited to four attempts; parallel windows with the right password all work
+[PASS] 60 abandoned logins: an honest login took 1.24s
+
+ALL RECOVERY TESTS PASSED!

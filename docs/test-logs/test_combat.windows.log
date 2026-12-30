@@ -1,0 +1,21 @@
+# Run at 2026-12-30T07:09:34 on Windows 11 (AMD64), Python 3.13.11
+# Suite: Defence, first mover, clock, battle log, live feed (#18)
+# Result: PASSED in 12.0s
+
+--- defend
+[PASS] DEFEND: 400 points before armor, until the owner's next turn, never twice in a row
+--- commands
+[PASS] A command carries its turn number: duplicates and late commands are refused for free
+[PASS] FIRE <code>; every extra laser cannon adds 100 damage
+--- first-mover
+[PASS] The first mover is drawn at random and alternates in a rematch, but not after a match without a hit
+[PASS] --first-turn challenger|defender fixes it for demonstrations
+[PASS] --turn-seconds gives a presenter more time
+--- clock
+[PASS] Expired turns end by themselves; the remaining time is the server's
+--- log
+[PASS] BATTLE_LOG records every turn, keeps the newest 512 events and ends in data/battles/1.log
+--- feed
+[PASS] WATCH sends a snapshot of each match, then every turn, event and result
+
+ALL COMBAT TESTS PASSED!

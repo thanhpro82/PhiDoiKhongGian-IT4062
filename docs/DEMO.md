@@ -1,144 +1,160 @@
-# HƯỚNG DẪN DEMO – PHI ĐỘI KHÔNG GIAN
+# KỊCH BẢN DEMO
 
-Kịch bản demo đầy đủ cho buổi bảo vệ: **2 đội × 2–3 phi công**, đi qua toàn bộ chức năng
-(đăng ký → đăng nhập → lập đội → mở rương → mua trang bị → thách đấu → chiến đấu → sửa tàu),
-kèm kịch bản **mất kết nối giữa trận**.
+Kịch bản khoảng 15 phút cho buổi bảo vệ: hai đội ba phi công đi qua toàn bộ chức năng của game, có mất mạng giữa trận, thống kê và đấu lại. Phần năm dịch vụ mạng (HW5 – HW8) có kịch bản riêng ở [HOMEWORK.md, mục 3](HOMEWORK.md#3-thử-nhanh-từng-phần).
 
-> Mẹo: chạy `make test` trước buổi demo để chắc chắn mọi thứ hoạt động.
-> Kết quả được lưu ở `docs/test-logs/`.
-
----
+Các bảng từ mục 1 đến mục 6 được `tests/test_demo.py` gõ lại từng bước bằng client thật mỗi lần chạy `make test`, nên làm đúng thứ tự thì kết quả sẽ đúng như bảng.
 
 ## 0. Chuẩn bị
 
 ```bash
-make                 # Linux: tạo ./server và ./client  (Windows + MinGW: mingw32-make)
-./server 5500        # Terminal S
+cp data/accounts.txt accounts.bak         # server ghi lại tệp này trong lúc chơi
+rm -rf data/history.txt data/battles      # để trận đầu tiên của buổi demo là trận số 1
+make -j4                                  # Windows: mingw32-make -j4
+./server 5500 --first-turn challenger --turn-seconds 60
 ```
 
-Mở thêm 6 terminal và chạy client ở mỗi terminal:
+Hai tùy chọn chỉ để tiện trình bày: đội thách đấu luôn đi trước, và mỗi lượt dài 60 giây thay vì 12. Bỏ chúng đi thì đội đi trước là ngẫu nhiên. Muốn diễn lại từ đầu: tắt server, `cp accounts.bak data/accounts.txt`, xóa lịch sử như trên rồi chạy lại server.
+
+Mở bảy cửa sổ, mỗi cửa sổ chạy `./client 127.0.0.1 5500`. T1, T2, T3 là đội Alpha; T4, T5, T6 là đội Bravo; T7 là khán giả. Một người có thể giữ hai, ba cửa sổ. Trong bảng, mỗi ô `như thế này` là một lần gõ rồi nhấn Enter; số đầu tiên là mục trong menu.
+
+## 1. Tài khoản
+
+| Bước | Cửa sổ | Gõ | Phải thấy |
+|---|---|---|---|
+| 1.1 | T1 – T6 | `2` `pilotN` `123456` | `Dang nhap thanh cong! Xin chao phi cong 'pilotN'` |
+| 1.2 | T7 | `2` `pilot1` `123456` | `409 Tai khoan nay dang hoat dong o phien khac!` |
+| 1.3 | T7 | `1` `khach` `123` | `201 Dang ky tai khoan 'khach' thanh cong!` |
+| 1.4 | T7 | `1` `khach` `123` | `409 Tai khoan da ton tai!` |
+| 1.5 | T7 | `1` `quen` `dung` | `201 Dang ky tai khoan 'quen' thanh cong!` |
+| 1.6 | T7 | `2` `quen` `sai1` `2` `quen` `sai2` `2` `quen` `sai3` `2` `quen` `sai4` | `401 Sai ten dang nhap hoac mat khau!` |
+| 1.7 | T7 | `2` `quen` `dung` | `429 Tai khoan dang bi khoa vi sai mat khau qua 3 lan` |
+| 1.8 | T7 | `2` `khach` `123` | `Dang nhap thanh cong!` |
+
+Tài khoản bị khóa tự mở sau 60 giây. Trong `data/accounts.txt`, mật khẩu là chuỗi băm PBKDF2 và cột áp chót của `quen` là `0`.
+
+## 2. Lập đội
+
+| Bước | Cửa sổ | Gõ | Phải thấy |
+|---|---|---|---|
+| 2.1 | T1 | `5` `Alpha` | `201 Tao doi 'Alpha' thanh cong! Ban la Doi truong` |
+| 2.2 | T1 | `8` `pilot2` | T2: `Doi 'Alpha' (Doi truong: pilot1) moi ban gia nhap doi!` |
+| 2.3 | T2 | `9` `Alpha` | `Ban da gia nhap doi 'Alpha' thanh cong (2/3 thanh vien)!` T1: `'pilot2' da chap nhan loi moi` |
+| 2.4 | T3 | `10` `Alpha` | T1: `'pilot3' xin gia nhap doi 'Alpha'!` |
+| 2.5 | T1 | `11` `pilot3` | T3: `da duoc Doi truong 'pilot1' phe duyet (3/3)!` |
+| 2.6 | T4 | `5` `Bravo` | `201 Tao doi 'Bravo' thanh cong!` |
+| 2.7 | T4 | `8` `pilot1` | `409 Nguoi choi 'pilot1' da thuoc mot doi khac!` |
+| 2.8 | T4 | `8` `pilot5` `8` `pilot6` | T5: `moi ban gia nhap doi!` T6: `moi ban gia nhap doi!` |
+| 2.9 | T5 | `9` `Bravo` | `Ban da gia nhap doi 'Bravo' thanh cong (2/3 thanh vien)!` |
+| 2.10 | T6 | `9` `Bravo` | `Ban da gia nhap doi 'Bravo' thanh cong (3/3 thanh vien)!` |
+| 2.11 | T5 | `8` `khach` | `403 Chi Doi truong moi co quyen moi thanh vien!` |
+
+Thứ tự vào đội cũng là thứ tự đi trong trận, nên T5 phải vào trước T6.
+
+## 3. Kiếm coin và mua trang bị
+
+Đáp án của câu hỏi nằm ở cột cuối của `data/questions.txt`.
+
+| Bước | Cửa sổ | Gõ | Phải thấy |
+|---|---|---|---|
+| 3.1 | T1 | `14` `GOLD` `<đáp án đúng>` | `Tra loi dung! +2000 coin` |
+| 3.2 | T4 | `14` `GOLD` `<đáp án đúng>` | `Tra loi dung! +2000 coin` |
+| 3.3 | T2 | `14` `SILVER` `khong biet` | `Tra loi sai` |
+| 3.4 | T1 | `15` `POWER` | `409 Can co phao laze truoc khi mua bo nguon.` |
+| 3.5 | T1 | `15` `LASER` `15` `POWER` `15` `MISSILE` | `Da mua LASER voi gia 900 coin (So du: 1600)` `Da mua POWER` `Da mua MISSILE` |
+| 3.6 | T4 | `15` `ARMOR_BASIC` | `Da mua ARMOR_BASIC voi gia 1000 coin (So du: 1500)` |
+| 3.7 | T3 | `15` `MISSILE` | `403 Khong du coin.` |
+| 3.8 | T1 | `4` | `Coins: 700` `PhaoLaze: 1 (10 lan ban)` `TenLua: 1/4` |
+
+## 4. Thách đấu
+
+| Bước | Cửa sổ | Gõ | Phải thấy |
+|---|---|---|---|
+| 4.1 | T2 | `17` `Bravo` | `403 Chi Doi truong moi co quyen gui loi moi thach dau!` |
+| 4.2 | T1 | `17` `Bravo` | `Con cho: pilot1 (chua san sang)` T4: `thach dau doi 'Bravo'!` |
+| 4.3 | T4 | `18` `Alpha` | `409 Moi phi cong cua hai doi phai san sang.` |
+| 4.4 | T1 – T6 | `25` | `200 Ban da san sang.` |
+| 4.5 | T7 | `35` `123` `1` | `Hien khong co tran nao dang dien ra.` |
+| 4.6 | T4 | `18` `Alpha` | `Tran #1: 'Alpha' vs 'Bravo' bat dau.` T1: `[LUOT 1] DEN LUOT BAN` T5: `[LUOT 1] pilot1 (doi Alpha)` |
+| 4.7 | T7 | `3` | `Tran #1: Alpha vs Bravo (3v3)` |
+
+T7 đang ở OBSERVER, một dịch vụ riêng dùng `select()`: từ đây mỗi phát bắn hiện ngay ở đó.
+
+## 5. Trận đấu theo lượt
+
+| Bước | Cửa sổ | Gõ | Phải thấy |
+|---|---|---|---|
+| 5.1 | T4 | `21` `pilot1` `CANNON30` | `409 Chua toi luot cua ban.` |
+| 5.2 | T1 | `21` `pilot4` `MISSILE` | `giap hap thu 500, HP -450` T6: `Dam 950` T7: `pilot1 ban pilot4 bang MISSILE` T4: `[LUOT 2] DEN LUOT BAN` |
+| 5.3 | T4 | `27` | `Khien 400 diem da bat` T7: `pilot4 phong thu (khien 400)` T2: `[LUOT 3] DEN LUOT BAN` |
+| 5.4 | T2 | `21` `pilot4` `CANNON30` | `HP -0` `Khien chan 200` T5: `[LUOT 4] DEN LUOT BAN` |
+| 5.5 | T5 | `24` | `200 Da bo qua luot.` T7: `pilot5 bo qua luot` T3: `[LUOT 5] DEN LUOT BAN` |
+| 5.6 | T3 | `30` `1c` | `Khien chan 200` T6: `[LUOT 6] DEN LUOT BAN` |
+| 5.7 | T6 | `16` `100` | `409` |
+| 5.8 | T6 | `13` | `409 Khong the roi doi khi doi dang trong tran dau!` |
+| 5.9 | T6 | `21` `pilot3` `CANNON30` | `HP -200 -> HP 800/1000` T1: `[LUOT 7] DEN LUOT BAN` |
+| 5.10 | T1 | `21` `pilot4` `LASER` | `HP -400 -> HP 150/1000` T4: `[LUOT 8] DEN LUOT BAN` |
+| 5.11 | T4 | `27` | `409 Khong the phong thu hai luot lien tiep!` |
+| 5.12 | T4 | `21` `pilot1` `CANNON30` | `HP -200 -> HP 800/1000` |
+| 5.13 | T1 | `28` | `NHAT KY TRAN #1` `phong thu` `bo qua` |
+
+Bước 5.6 là "bắn nhanh" của HW8.1: server tách mã `1c` thành số `1` (tàu thứ nhất của đối phương) và chữ `c` (pháo 30mm).
+
+## 6. Mất mạng, kết quả, đấu lại
+
+| Bước | Cửa sổ | Gõ | Phải thấy |
+|---|---|---|---|
+| 6.1 | T2 | *đóng hẳn cửa sổ* | T4: `Phi cong 'pilot2' (Doi 'Alpha') da roi mang trong tran #1` |
+| 6.2 | T5 | `22` `YES` | `403 Chi Doi truong moi co quyen dau hang!` |
+| 6.3 | T4 | `22` `YES` | `200 Doi ban da dau hang.` T1: `Doi 'Alpha' CHIEN THANG!` T7: `[KET QUA] Tran #1` |
+| 6.4 | T1 | `31` *Enter* | `THONG KE CUA pilot1` `100.0%` |
+| 6.5 | T1 | `32` `DAMAGE` | `BANG XEP HANG THEO DAMAGE` `pilot1` |
+| 6.6 | T1 | `33` *Enter* | `LICH SU: 1 TRAN GAN NHAT` `Alpha thang Bravo (dau hang)` |
+| 6.7 | T4 | `16` `1000` | `200 Da sua 850 HP` |
+| 6.8 | T2 | *mở lại cửa sổ* `2` `pilot2` `123456` | `Dang nhap thanh cong!` |
+| 6.9 | T1 – T6 | `25` | `200 Ban da san sang.` |
+| 6.10 | T4 | `29` | T1: `thach dau lai doi 'Alpha'!` |
+| 6.11 | T1 | `29` | `Tran #2: 'Bravo' vs 'Alpha' bat dau.` T4: `[LUOT 1] DEN LUOT BAN` |
+
+- Đầu hàng khi đối phương đã gây 1350 sát thương: mỗi người của đội Alpha được 450 coin, không phải 1000.
+- Trận 1 không dừng lại khi `pilot2` rớt mạng, còn ở trận 2 thì Bravo đi trước.
+- **Tự nối lại** (Linux, một máy): trong trận, giả làm mạng bị đứt bằng `kill -STOP <pid của một client>`. Khoảng 10 giây sau các cửa sổ khác thấy phi công đó `da roi mang`. Gõ `kill -CONT <pid>` trong vòng 30 giây: client tự nối lại, về đúng đội, đúng trận, đúng HP.
+
+## 7. Trên trình duyệt
 
 ```bash
-./client 127.0.0.1 5500
+node play.mjs                              # tự chạy server riêng; hoặc nối vào server ở mục 0:
+node play.mjs 127.0.0.1 5500 8080
 ```
 
-| Terminal | Phi công | Mật khẩu | Đội |
+Mở <http://127.0.0.1:8080> ở hai cửa sổ trình duyệt đặt cạnh nhau, W1 và W2. Server chạy với tùy chọn ở mục 0 nên đội thách đấu đi trước.
+
+| Bước | Cửa sổ | Làm | Phải thấy |
 |---|---|---|---|
-| T1 | `pilot1` | `123456` | **Alpha** (đội trưởng) |
-| T2 | `pilot2` | `123456` | Alpha |
-| T3 | `pilot3` | `123456` | Alpha |
-| T4 | `pilot4` | `123456` | **Bravo** (đội trưởng) |
-| T5 | `pilot5` | `123456` | Bravo |
-| T6 | `pilot6` | `123456` | Bravo |
+| 7.1 | W1, W2 | *Register*: `web1` và `web2`, mật khẩu `123456`, *Create pilot* | Vào thẳng Hangar, phía dưới có `Server online` |
+| 7.2 | W1 | Phím `3`, mở rương Gold, trả lời đúng | `You earned 2,000` |
+| 7.3 | W1 | Phím `4`, mua Missile | Hộp thoại so sánh trước và sau: `Missiles 0 → 1`, `Coins 2,000 → 1,200` |
+| 7.4 | W1, W2 | Phím `2`, lập đội `Stars` và `Comets` | Tên đội hiện cạnh tên phi công |
+| 7.5 | W1, W2 | Phím `5`, *Ready up*; W1 *1v1 challenge*, W2 *Accept* | Cả hai vào trận: `TURN 1`, đồng hồ cùng đếm ngược |
+| 7.6 | W1 | `E` | Tàu `web2` rung lên, `-950 HP`, nhật ký giống nhau ở hai cửa sổ |
+| 7.7 | W2 | `D` | `400 shield` hiện trên tàu |
+| 7.8 | W1 | `Q` | `200 blocked`; nút Defend của W2 ghi `Not twice in a row` |
+| 7.9 | W2 | Tải lại trang (`F5`) | Trở lại đúng trận, đúng lượt, nhật ký còn nguyên |
+| 7.10 | W2 | `P` | `web2 passed.` |
+| 7.11 | Cửa sổ lệnh | Ctrl+C rồi chạy lại `node play.mjs 127.0.0.1 5500 8080` | Hai trang hiện `Reconnecting…` rồi tự vào lại trận |
+| 7.12 | W1 | `Q` | Phát bắn cuối hiện ra trước (`The battle is over.`), hơn một giây sau tới kết quả: W1 `Victory!`, W2 `Defeat`, thời gian, số lượt, sát thương, HP còn lại, `1,000 earned` |
+| 7.13 | W1 | *Rematch* | `Rematch requested`, kèm tên người chưa sẵn sàng hoặc cần sửa tàu |
+| 7.14 | W1 | `R` | Thống kê, bảng xếp hạng, lịch sử có trận vừa rồi |
+| 7.15 | W1 | Thu hẹp cửa sổ còn cỡ điện thoại | Không có gì chồng lên nhau hay phải cuộn ngang |
 
-Các tài khoản `pilot1`…`pilot6` có sẵn trong `data/accounts.txt` (500 coin, tàu mặc định).
-Muốn demo đăng ký, dùng menu **1** với một tên mới (ví dụ `demo1 / 123`).
+## 8. Trên nhiều máy (LAN hoặc VPN)
 
-> Trên Linux, thông báo đẩy (`210`) hiện **ngay lập tức** khi client đang chờ chọn menu.
-> Trên Windows, thông báo hiện ở lần thao tác kế tiếp hoặc khi chọn **23. Kiểm tra thông báo**.
+Đây là mục kiểm tra cuối cùng của issue #15 và cần hai máy thật, nên kiểm thử tự động không làm thay được. Bốn bước dưới đây đã đạt giữa hai máy ảo nối bằng cáp ảo (`tests/test_lan.py`) và qua một mạng Tailscale thật ([báo cáo, mục 8.4](BAO_CAO.md#84-điều-chưa-kiểm-thử-được)).
 
----
+1. Máy A chạy `./server 5500` và `node play.mjs --lan 127.0.0.1 5500 8080`. Máy B mở địa chỉ mà A in ra, hoặc chạy `./client --find`.
+2. Mỗi máy một đội một người. Cả hai sẵn sàng, thách đấu, bắn vài phát rồi ghi lại HP, giáp, đạn và số lượt.
+3. Tắt Wi-Fi của máy B khoảng 15 giây rồi bật lại, không đụng vào cửa sổ game. A vẫn chơi tiếp được. B phải tự trở lại trận với đúng các số server đang giữ, và không bị trừ đạn hai lần.
+4. Tắt Wi-Fi của B lần nữa và để quá 30 giây. A thắng do đối phương bỏ cuộc.
 
-## 1. Đăng ký & đăng nhập (menu 1, 2, 4)
-
-| Bước | Terminal | Thao tác | Kết quả mong đợi |
-|---|---|---|---|
-| 1.1 | T1 | `1` → `demo1` / `123` | `201 Dang ky tai khoan 'demo1' thanh cong!` |
-| 1.2 | T1 | `1` → `demo1` / `123` | `409 Tai khoan da ton tai!` |
-| 1.3 | T1…T6 | `2` → `pilotN` / `123456` | `200 Dang nhap thanh cong! ...` |
-| 1.4 | T7 (client thứ 7, chưa đăng nhập) | `2` → `pilot1` / `123456` | `409 Tai khoan nay dang hoat dong o phien khac!` |
-| 1.5 | T1 | `4` (STATUS) | HP 1000/1000, Armor 0, 1 pháo 30mm (50 viên), 500 coin |
-
-## 2. Lập đội (menu 5–13)
-
-| Bước | Terminal | Thao tác | Kết quả mong đợi |
-|---|---|---|---|
-| 2.1 | T1 | `5` → `Alpha` | `201 Tao doi 'Alpha' thanh cong! Ban la Doi truong` |
-| 2.2 | T1 | `8` → `pilot2` | T2 nhận `[THONG BAO] 210 Doi 'Alpha' ... moi ban gia nhap doi` |
-| 2.3 | T2 | `9` → `Alpha` | Vào đội (2/3); T1 nhận thông báo |
-| 2.4 | T3 | `10` → `Alpha` (xin vào đội) | T1 nhận `210 ... xin gia nhap doi 'Alpha'! Dung lenh: TEAM_APPROVE pilot3` |
-| 2.5 | T1 | `11` → `pilot3` | Đội đủ 3/3 |
-| 2.6 | T4 | `5` → `Bravo`, rồi `8` → `pilot1` | `409 Nguoi choi 'pilot1' da thuoc mot doi khac!` |
-| 2.7 | T4 | Mời `pilot5`, `pilot6` (giống 2.2–2.3) | Đội Bravo 3/3; mời thêm ai nữa → `409 Doi da du 3/3 thanh vien!` |
-| 2.8 | T2 | `8` → `pilot4` | `403 Chi Doi truong moi co quyen moi thanh vien!` |
-| 2.9 | T1 | `6`, `7` | Danh sách đội & thông tin đội (hiển thị nhiều dòng) |
-
-## 3. Rương kho báu (menu 14)
-
-| Bước | Terminal | Thao tác | Kết quả mong đợi |
-|---|---|---|---|
-| 3.1 | T1 | `14` → `GOLD` → nhập đáp án đúng | `200 Tra loi dung! +2000 coin` |
-| 3.2 | T2 | `14` → `SILVER` → đáp án sai | `200 Tra loi sai. Ban khong nhan duoc coin.` |
-| 3.3 | Mọi người | Mở thêm rương để đủ coin mua trang bị | Coin tăng: Đồng +100, Bạc +500, Vàng +2000 |
-| 3.4 | T3 | Gửi thô `CHEST_OPEN GOLD` 2 lần liên tiếp (vd. qua `nc`) | Lần 2: `409 Ban dang co 1 ruong chua tra loi!` (không được đổi câu hỏi) |
-
-Đáp án nằm trong `data/questions.txt` (cột cuối, không phân biệt hoa thường).
-
-## 4. Cửa hàng & sửa chữa (menu 15, 16)
-
-| Bước | Terminal | Thao tác | Kết quả mong đợi |
-|---|---|---|---|
-| 4.1 | T1 | `15` → `ARMOR_BASIC` | `-1000c`, Armor 500 (1/2 lớp) |
-| 4.2 | T1 | `15` → `LASER`, rồi `POWER` | Có 1 pháo laze, 10 lần bắn |
-| 4.3 | T1 | `15` → `MISSILE` | 1 tên lửa (tối đa 4) |
-| 4.4 | T2 | `15` → `POWER` khi chưa có pháo laze | `409 Can co phao laze truoc khi mua bo nguon.` |
-| 4.5 | T3 | `15` → `MISSILE` khi chỉ có 500 coin | `403 Khong du coin.` |
-| 4.6 | T1 | `16` → `100` khi HP đầy | `409 Tau da day HP.` |
-
-## 5. Thách đấu & chiến đấu (menu 17–22)
-
-| Bước | Terminal | Thao tác | Kết quả mong đợi |
-|---|---|---|---|
-| 5.1 | T2 | `17` → `Bravo` | `403 Chi Doi truong moi co quyen gui loi moi thach dau!` |
-| 5.2 | T1 | `17` → `Bravo` | T4, T5, T6 nhận `210 CHALLENGE \| Doi 'Alpha' ... thach dau doi 'Bravo'!` |
-| 5.2a | Cả 6 người | Chọn `25` để sẵn sàng, `26` để hủy. Kiểm tra bằng `7` | Nếu còn người chưa sẵn sàng, chấp nhận trả `409`. Mời lại nếu quá 60 giây |
-| 5.3 | T4 | `18` → `Alpha` (hoặc `19` để từ chối) | `200 Da chap nhan thach dau! Tran #0` – mọi người nhận `210 BATTLE_START` |
-| 5.4 | T5 | `20` | Bảng HP/Armor của 6 phi thuyền + vũ khí của mình |
-| 5.5 | T1 | `21` → `pilot4` → `MISSILE` | 950 Dam: giáp hấp thụ trước (nếu pilot4 có 500 Armor → giáp về 0, HP −450), phần dư trừ HP – cả 2 đội nhận `210 BATTLE_HIT` |
-| 5.6 | T1 | `21` → `pilot2` → `CANNON30` | `409 Wait for your turn.` |
-| 5.7 | T5 | `16` → `100` (sửa tàu giữa trận) | `409 Khong the sua chua tau khi dang trong tran dau!` |
-| 5.8 | T2 | `13` (rời đội giữa trận) | `409 Khong the roi doi khi doi dang trong tran dau!` |
-| 5.9 | Hai đội | Bắn qua lại bằng `CANNON30` / `LASER` / `MISSILE` theo `BATTLE_TURN` (12s; menu `24` de pass) | Tàu về HP 0 → `DA BI HA`, không thể bắn / bị bắn |
-| 5.10 | — | Hạ tàu cuối cùng của một đội | Mọi người nhận `210 BATTLE_END \| ... CHIEN THANG! ... +1000 coin`; người bắn thấy `Thuong +1000 coin (So du: ...)`; `TEAM_LIST` trở lại `SAN SANG` |
-| 5.11 | Đội thắng | `4` (STATUS) | Coin của **mọi** thành viên đội thắng tăng 1000 |
-| 5.12 | Đội thua | `16` → `1000` | Sửa tàu (1 coin / 1 HP) sau trận |
-| 5.13 | T1, T4 | Vào trận mới, T5 chọn `22` | `403 Chi Doi truong moi co quyen dau hang!` |
-| 5.14 | T4 | `22` → `YES` | `200 Doi ban da dau hang`; mọi người nhận `210 BATTLE_END \| ... dau hang. Doi 'Alpha' CHIEN THANG! (... khong duoc thuong coin.)` |
-
-Mẹo bắn nhanh trong demo: tên lửa (950 Dam) + laze (400 Dam) hạ một tàu 1000 HP không giáp chỉ trong 2 phát.
-
-## 6. Mất kết nối giữa trận (tính ổn định)
-
-| Bước | Thao tác | Kết quả mong đợi |
-|---|---|---|
-| 6.1 | Hai đội vào trận mới (bước 5.2–5.3) | `BATTLE_START` |
-| 6.2 | Đóng hẳn terminal của một phi công (Ctrl+C / tắt cửa sổ) | Các client còn lại nhận `210 BATTLE \| Phi cong '...' da roi mang trong tran #N`; `BATTLE_STATUS` hiển thị `offline`, trận vẫn tiếp tục, tàu offline vẫn có thể bị bắn |
-| 6.3 | Đóng nốt các phi công còn lại của đội đó | Đội đó bị xử **bỏ cuộc**: `210 BATTLE_END \| ... bo cuoc ... CHIEN THANG!`, cả 2 đội được mở khóa |
-| 6.4 | Mở lại client, đăng nhập | Đội, coin, trạng thái tàu được giữ nguyên. Nếu Đội trưởng đang ngoại tuyến, người đăng nhập trước trở thành Đội trưởng (thông báo `210`) và có thể thách đấu lại |
-
-Server không bị ảnh hưởng (xem log `[-] Ngat ket noi` và `[BATTLE] Tran #N ket thuc.` ở Terminal S).
-
----
-
-## 7. Kiểm thử tự động
-
-```bash
-make test            # build + chạy 7 bộ test, lưu log vào docs/test-logs/
-```
-
-| Bộ test | Nội dung |
-|---|---|
-| `tests/test_team.py` | 9 lệnh quản lý đội, thông báo 210, giới hạn 3 người, chuyển quyền / giải tán |
-| `tests/test_economy.py` | 3 loại rương, đúng/sai/chưa mở rương, chống đổi câu hỏi, 6 vật phẩm, giới hạn slot, thiếu coin, sửa tàu |
-| `tests/test_battle.py` | Thách đấu / chấp nhận / từ chối, công thức Armor–HP, 3 vũ khí, thắng/thua, thưởng chiến thắng, đầu hàng, bỏ cuộc khi mất kết nối |
-| `tests/test_client.py` | Điều khiển **client thật** qua menu (đăng nhập, thông báo, rương, kiểm tra đầu vào, thoát) |
-| `tests/test_e2e.py` | Kịch bản #4 đầy đủ 3 vs 3, mất kết nối giữa trận, dữ liệu phân mảnh, 60 kết nối đồng thời |
-
-Mọi bộ test đều chạy server trên **bản sao tạm** của thư mục `data/` và cổng ngẫu nhiên, nên không làm thay đổi `data/accounts.txt` của repo.
-
-### Thử khôi phục trên hai máy LAN/VPN
-
-1. Máy A chạy `node play.mjs --lan`. Hai máy mở URL LAN được in ra và dùng hai tài khoản riêng.
-2. Mỗi máy lập một đội. Chọn **Ready up**, thách đấu và chấp nhận. Ghi lại HP, giáp, đạn và lượt sau một phát bắn.
-3. Tắt mạng máy B vài giây rồi bật lại, giữ nguyên tab. Máy A tiếp tục chơi. Xác nhận B tự trở lại đội và thấy trạng thái mới nhất trên cả hai máy. Kiểm tra không trừ đạn hai lần.
-4. Ngắt B lần nữa, đợi hơn 30 giây từ lúc A nhận thông báo mất kết nối. Nếu tàu B chưa bị hạ, xác nhận A thắng do bỏ cuộc và không được cộng coin.
+| Ngày | Máy A | Máy B | Kết nối | Bước 2 | Bước 3 | Bước 4 |
+|---|---|---|---|---|---|---|
+| | | | | | | |

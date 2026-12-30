@@ -1,0 +1,44 @@
+# Run at 2026-12-30T00:04:57 on Linux 6.6.87.2-microsoft-standard-WSL2 (x86_64), Python 3.12.3
+# Suite: BEACON service: names and discovery over UDP (HW8.2)
+# Result: PASSED in 19.7s
+
+--- names
+[PASS] Names and addresses, with and without an answer, as the resolver of this machine knows them
+[PASS] Digits and dots that are not a.b.c.d with groups up to 255 are invalid addresses
+[PASS] The number and the line end of a question come back; a whole C buffer is accepted
+[PASS] Everything else is ignored, above all the answers of the service itself
+--- load
+[PASS] 200 questions in one burst: every one gets its own answer
+[PASS] 1000 questions one after another: no wake-up is lost
+[PASS] Still answering during and after a flood from four sides
+[PASS] Not a single wake-up while nobody asks
+--- asking_the_game
+[PASS] The game is asked when somebody asks, and already the first answer has its numbers
+[PASS] A crowd that keeps asking for 2.3 s costs the game 2 more questions
+[PASS] A game that hangs, stops or comes back: '-' instead of numbers, then numbers again
+--- real_game
+[PASS] The numbers follow a real game, and BEACON gives its port back when the game stops
+--- slow_lookups
+[PASS] Every address once, official name and aliases
+[PASS] A long list is cut to one datagram and says so; a name with control characters is no name
+[PASS] DISCOVER during slow lookups: 0.4 ms, at most 23 ms
+[PASS] A lookup that is interrupted by many signals still finds its answer
+[PASS] A question repeated while it waits is looked up once and answered once
+[PASS] 200 names from one computer (0.05 s each) keep another computer waiting for 1.7 s, not 10
+[PASS] More questions than the queue holds: the lost ones succeed when repeated
+--- forgotten
+[PASS] Questions older than 10 s are forgotten: 20 slow names block the queue for 10 s, not 20
+--- client
+[PASS] The menu asks until an empty line and shows the answers of the homework
+[PASS] A lost question and a lost answer: the client asks again and gets the answer
+[PASS] Late copies of an old answer are not taken for the next one
+[PASS] Control characters never reach the terminal; a closed port is reported at once
+[PASS] Nobody answers: four tries, then a clear message
+--- finding
+[PASS] A single server is chosen without a question
+[PASS] DISCOVER goes twice to this machine, to everybody, to every network: ['10.255.255.254', '127.0.0.1', '127.255.255.255', '172.17.255.255', '172.24.79.255', '255.255.255.255']
+[PASS] Several servers: one row each with the newest numbers, strange answers ignored, choice or cancel
+--- lan
+[PASS] Real broadcasts find a server in each of two networks, and the one on this computer only once
+
+ALL BEACON TESTS PASSED!

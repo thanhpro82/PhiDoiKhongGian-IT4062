@@ -1,14 +1,46 @@
-# Run at 2026-12-09T05:56:21 on Linux 6.6.87.2-microsoft-standard-WSL2 (x86_64), Python 3.12.3
-# Suite: CLI client smoke test (issue #4)
-# Result: PASSED in 0.6s
+# Run at 2026-12-30T00:04:57 on Linux 6.6.87.2-microsoft-standard-WSL2 (x86_64), Python 3.12.3
+# Suite: CLI client: menus, tables, automatic reconnection (#4, #15, HW8.1)
+# Result: PASSED in 16.4s
 
-[PASS] 1. Login through the menu
-[PASS] 2. Push notification (210) is displayed
-[PASS] 3. Accept invite through the menu
-[PASS] 4. Multi-line formatting of TEAM_INFO
-[PASS] 5. Chest question/answer flow
-[PASS] 6. Local validation of arguments and menu choices
-[PASS] 6b. Surrender menu asks for confirmation before sending
-[PASS] 7. STATUS and clean QUIT
+--- basics
+[PASS] 1. A host name, the menu and the login
+[PASS] 2. Notifications, joining a squad and replies of several lines
+[PASS] 3. The quiz, checked arguments and the confirmation before a surrender
+[PASS] 4. Wrong choices are refused, however many; 0 ends the program
+--- battle
+[PASS] 1. Quick fire (HW8.1), defend, pass and attack; each carries the number of its turn
+[PASS] 2. Battle log, result, statistics, leaderboard and history as tables, in local time
+[PASS] 3. A rematch is one choice
+--- services
+[PASS] 1. A service that is not running is reported
+[PASS] 2. The decoder splits every example of the homework until an empty line
+[PASS] 3. Every running service is found through SERVICES and its menu returns
+--- reconnect
+[PASS] 1. At the menu: a guest is connected again, a pilot gets the seat and the squad back
+[PASS] 2. The same in the middle of a question, of the quiz and of another menu
+[PASS] 3. While the server believes in the old connection it is asked again about every second
+[PASS] 4. A command is never sent twice: neither one typed too late nor one whose answer was lost
+[PASS] 5. The pilot can stop waiting for the seat and sign in again; no ticket was ever shown
+--- match
+[PASS] 1. After an attack that she missed, the pilot sees the same match as her opponent
+[PASS] 2. The turn number is right again and the match goes on
+[PASS] 3. A result that was missed is shown after the return
+--- silence
+[PASS] 1. Silence is noticed after 2.0 s and the seat is taken back
+[PASS] 2. A purchase that vanished on the way is reported and not repeated
+[PASS] 3. A result that was sent into the dead line is shown too
+--- limit
+[PASS] 1. Too late: the match is lost, the menu says why and an ordinary login works
+[PASS] 2. A restarted server does not know the ticket: the program gives up at once
+--- strange
+[PASS] 1. Single bytes, glued lines and a late PONG: every answer reaches its own command
+[PASS] 2. An input that comes too late cannot act in the next turn
+[PASS] 3. Control characters are not shown; the decoder reads pieces and refuses absurd lengths
+[PASS] 4. A peer that floods or falls silent costs the connection, not the program
+--- slow
+[PASS] A password in a long queue and a slow VAULT do not cost the game connection
+--- edges
+[PASS] 1. Wrong arguments, an unknown host and a closed port are refused with a reason
+[PASS] 2. The input may end at each of 26 prompts: goodbye and exit code 0
 
-ALL CLIENT SMOKE TESTS PASSED!
+ALL CLIENT TESTS PASSED!

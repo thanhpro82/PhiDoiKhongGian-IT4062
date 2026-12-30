@@ -1,169 +1,151 @@
-# PROJECT IT4062 – PHI ĐỘI KHÔNG GIAN (SPACE SQUADRON)
+# Phi đội không gian (Space Squadron)
 
-**Đề tài số 18:** Xây dựng ứng dụng trò chơi **"Phi đội không gian"**  
-**Nhóm thực hiện:** Nguyễn Tuấn Thành (Trưởng nhóm – MSSV: 20235833), Khải ([@DXKhai235749](https://github.com/DXKhai235749)), Khánh ([@NamKhanh2128](https://github.com/NamKhanh2128))  
-**Môn học:** IT4062 – Lập trình mạng (Đại học Bách khoa Hà Nội – HUST)  
-**Kiến trúc:** Client – Server thuần C sử dụng TCP Socket + I/O Multiplexing (`poll()`), lưu trữ bằng file văn bản.
+**IT4062 – Lập trình mạng, Đại học Bách khoa Hà Nội · Đề tài 18**  
+**Nhóm:** Nguyễn Tuấn Thành (trưởng nhóm, 20235833) · Đặng Xuân Khải (20235749) · Nguyễn Đức Nam Khánh (20235755)
 
----
+Trò chơi chiến thuật theo lượt cho nhiều người: lập đội tối đa ba phi công, trả lời câu hỏi lập trình mạng để kiếm coin, mua trang bị, rồi thách đấu đội khác. Server viết bằng C trên TCP socket. Chơi bằng trình duyệt hoặc bằng client dòng lệnh.
 
-## Chơi bằng giao diện đồ họa
+Đi kèm server game là năm dịch vụ mạng nhỏ, mỗi cái dùng một mô hình server đã học trong HW5 – HW8: `fork()`, `select()`, đa luồng và `poll()`, I/O điều khiển bằng tín hiệu, truyền tệp tin cậy trên UDP. Xem [docs/HOMEWORK.md](docs/HOMEWORK.md).
 
-Cần Node.js 20 trở lên và GCC (trên Windows có thể dùng MSYS2 UCRT64). Linux cần OpenSSL và thư viện phát triển (Ubuntu/Debian dùng `libssl-dev`). Windows dùng CNG có sẵn. Tại thư mục gốc của dự án, chạy
+## 1. Chạy thử
+
+| Hệ điều hành | Cần cài |
+|---|---|
+| Ubuntu / Debian | `sudo apt install build-essential libssl-dev python3` |
+| Windows | [MSYS2](https://www.msys2.org), trong cửa sổ UCRT64 chạy `pacman -S mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-make`, rồi thêm `C:\msys64\ucrt64\bin` vào `PATH`. Python 3.10 trở lên nếu muốn chạy kiểm thử |
+| Cả hai, để chơi bằng trình duyệt | Node.js 18.14 trở lên, không cần gói npm nào |
+
+**Bằng trình duyệt.** Tại thư mục gốc của dự án:
 
 ```bash
 node play.mjs
 ```
 
-Mở [Space Squadron](http://127.0.0.1:8080) trong trình duyệt. Lệnh trên tự biên dịch server khi cần, chạy TCP server trên cổng 5500 và mở cổng 8080 cho giao diện trên máy này. Không cần cài gói npm. Giữ terminal mở khi chơi, nhấn Ctrl+C để dừng.
+rồi mở <http://127.0.0.1:8080>. Lệnh này tự biên dịch server khi cần và chạy nó ở cổng 5500. Mỗi tab là một người chơi. Nhấn Ctrl+C để dừng.
 
-1. Chọn **Register** để tạo tài khoản hoặc **Sign in** để đăng nhập. Server tự chuyển mật khẩu cũ sang PBKDF2-HMAC-SHA256 với salt ngẫu nhiên, giữ nguyên coin và chỉ số tàu. Dùng mật khẩu riêng cho trò chơi vì đường truyền chưa mã hóa. Tên đăng nhập gồm chữ, số, dấu gạch dưới, gạch nối hoặc dấu chấm. Mật khẩu dùng ký tự ASCII in được, không có khoảng trắng. Mỗi trường có tối đa 31 ký tự.
-2. Trong **Chests**, trả lời câu hỏi để kiếm coin. **Shop** bán trang bị và sửa tàu. **Hangar** hiển thị chỉ số hiện tại.
-3. Để thử nhiều người trên một máy, mở thêm tab và đăng nhập bằng tài khoản khác. Trong **Squads**, mỗi người có thể tạo đội riêng hoặc tham gia đội qua lời mời, yêu cầu và phê duyệt. Mỗi đội có tối đa ba người.
-4. Trong **Battle**, đội trưởng thách đấu đội khác. Mỗi phi công chọn **Ready up** ở **Squads** hoặc **Battle**. Đội trưởng bên kia có 60 giây để nhận hoặc từ chối. Khi trận đấu bắt đầu, chọn tàu đối phương và nhấn nút tấn công. Có thể quay lại cửa hàng để mua thêm đạn. Chỉ có thể sửa tàu và mua giáp sau khi trận đấu kết thúc.
-
-Nút chuông mở thông báo. Nút thoát cho phép đăng xuất hoặc ngắt kết nối. Mỗi tab có một phiên TCP riêng. Khi mất kết nối, giữ nguyên tab để tự vào lại trong 30 giây. Tải lại trang sẽ cần đăng nhập lại. Coin và chỉ số tàu được lưu trên đĩa. Đội và trận đấu chỉ tồn tại trong thời gian server chạy.
-
-Nếu đã chạy bản TCP server hiện tại trên máy này hoặc một máy khác, dùng `node play.mjs 127.0.0.1 5500 8080` và thay địa chỉ IP, cổng TCP, cổng web theo nhu cầu. Mỗi máy người chơi mở giao diện trên địa chỉ cục bộ của mình. Nếu thử đủ 6 người trên cùng một máy, chia tab giữa hai trình duyệt để tránh giới hạn kết nối HTTP của trình duyệt. Giao thức TCP của dự án dùng văn bản thuần, chỉ nên chạy trên mạng thực hành tin cậy.
-
-### Multiplayer on multiple computers
-
-On the host computer, run:
+**Bằng client dòng lệnh.**
 
 ```bash
-node play.mjs --lan
+make -j4                      # Windows: mingw32-make -j4
+./server 5500                 # Windows: .\server.exe 5500
+./client 127.0.0.1 5500       # Windows: .\client.exe 127.0.0.1 5500; mỗi cửa sổ là một người chơi
 ```
 
-The terminal prints the available LAN URLs (for example `http://192.168.1.12:8080`). Players on other computers connected to the same network can open that URL in a browser and sign in with separate accounts. Only the host needs Node.js and the game files. Allow TCP port 8080 on the host's private-network firewall if prompted. Keep the host terminal running. For computers on different networks, use an existing trusted private VPN with routing to the host and open its VPN address. Do not expose the HTTP or TCP ports to the public internet: this project uses plaintext transport and credentials.
+Có sẵn sáu tài khoản `pilot1` … `pilot6`, mật khẩu `123456`, mỗi tài khoản 500 coin; các tài khoản khác trong `data/accounts.txt` là của nhóm lúc chơi thử. Muốn thử trọn một trận 3 đấu 3 thì đi theo [docs/DEMO.md](docs/DEMO.md).
 
-To connect the shared web gateway to an existing TCP server: `node play.mjs --lan SERVER_IP 5500 8080`.
+## 2. Chơi trên nhiều máy
 
-## 1. Cấu trúc thư mục dự án
+| Cách | Máy chủ | Các máy khác |
+|---|---|---|
+| Trình duyệt | `node play.mjs --lan` | mở địa chỉ `http://…:8080` mà máy chủ in ra, không cần cài gì |
+| Dòng lệnh | `./server 5500` | `./client --find` để tự tìm server trong mạng LAN, hoặc `./client <địa chỉ IP> 5500` |
+| Cả hai cùng lúc | `./server 5500` và `node play.mjs --lan 127.0.0.1 5500 8080` | chọn một trong hai cách trên |
 
-```
-PhiDoiKhongGian-IT4062/
-├── play.mjs                    # Khởi chạy server và kết nối trình duyệt với TCP
-├── Makefile                    # make -> ./server, ./client ; make test -> chạy toàn bộ kiểm thử
-├── README.md                   # Tổng quan kiến trúc, luật chơi, hướng dẫn chạy
-├── docs/
-│   ├── PROTOCOL.md             # Đặc tả giao thức tầng ứng dụng (Client <-> Server)
-│   ├── DEMO.md                 # Kịch bản demo từng bước (2 đội x 3 phi công, mất kết nối giữa trận)
-│   ├── TASK_SPLIT.md           # Phân công công việc & trạng thái các issue
-│   └── test-logs/              # Log kết quả chạy kiểm thử trên Linux / Windows
-├── data/
-│   ├── accounts.txt            # Cơ sở dữ liệu tài khoản người chơi & chỉ số tàu
-│   └── questions.txt           # Ngân hàng câu hỏi cho Rương Đồng / Bạc / Vàng
-├── common/
-│   ├── compat.h                # Lớp tương thích Socket & poll() cho Linux / Windows
-│   ├── protocol.h              # Hằng số giao thức, mã phản hồi và thông số game
-│   └── models.h                # Cấu trúc dữ liệu: Ship, User, Team, Question, Match
-├── src/
-│   ├── server/
-│   │   ├── main.c              # TCP Server event loop dùng poll() & bộ định tuyến lệnh
-│   │   ├── auth.h / auth.c     # Đăng ký, đăng nhập, đăng xuất, lưu/nạp accounts.txt
-│   │   ├── team.h / team.c     # Tạo đội, mời, xin vào đội, phê duyệt, kick, rời đội   (Thành – #5, #6)
-│   │   ├── chest.h / chest.c   # Rương Đồng/Bạc/Vàng, nạp câu hỏi & chấm đáp án      (Khải – #7)
-│   │   ├── shop.h / shop.c     # Vũ khí, giáp, nguồn laze & sửa chữa tàu              (Khải – #8)
-│   │   └── battle.h / battle.c # Thách đấu, quản lý trận, chiến đấu & thắng/thua       (Khánh – #9, #10)
-│   └── client/
-│       ├── web/                # Giao diện HTML, CSS, JavaScript và đồ họa
-│       └── main.c              # Client CLI theo menu, hiển thị thông báo đẩy realtime
-└── tests/
-    ├── run_all.py              # Chạy mọi bộ test & ghi log vào docs/test-logs/
-    ├── test_team.py            # Module đội chơi
-    ├── test_economy.py         # Rương & cửa hàng
-    ├── test_battle.py          # Thách đấu & chiến đấu
-    ├── test_client.py          # Điều khiển client thật qua menu
-    ├── test_ui.py              # Kiểm thử cổng kết nối giao diện web
-    └── test_e2e.py             # Kịch bản tích hợp end-to-end (issue #4)
-```
+**Chơi qua Internet** thì dùng VPN, ví dụ [Tailscale](https://tailscale.com/download): mọi máy đăng nhập vào cùng một mạng Tailscale, rồi mở địa chỉ `http://100.…:8080` mà máy chủ in ra, hoặc chạy `./client 100.… 5500`. `--find` chỉ tìm trong mạng LAN, không đi qua VPN.
 
----
+Nếu tường lửa hỏi, cho phép TCP 8080 (web), TCP 5500 – 5503 và UDP 5504 – 5505 (dòng lệnh) trong mạng riêng. Đường truyền chưa mã hóa, kể cả mật khẩu: chỉ chơi trong mạng tin cậy hoặc qua VPN, và dùng mật khẩu riêng cho trò chơi.
 
-## 2. Tóm tắt luật chơi & Thông số kỹ thuật
+## 3. Luật chơi
 
-- **Đội chơi:** Tối đa **3 người chơi / đội**, mỗi người chỉ thuộc 1 đội. Người tạo đội là **Đội trưởng** (có quyền mời, phê duyệt yêu cầu vào đội, đuổi thành viên, gửi/chấp nhận/từ chối thách đấu). Đội trưởng rời đội → quyền chuyển cho thành viên kế tiếp; đội không còn ai → giải tán.
-- **Phi thuyền khởi đầu:**
-  - `HP = 1000` (tối đa `1000`), `Armor = 0`
-  - `1` khẩu pháo tự động 30mm với `50` viên đạn (`Dam = 200` / viên)
-  - Giới hạn trang bị: tối đa **4 khẩu pháo** (tổng pháo 30mm + pháo laze), **4 tên lửa**, **2 lớp giáp**.
-- **Rương kho báu (Quiz):** trả lời đúng câu hỏi (không phân biệt hoa thường) để nhận thưởng
-  - Rương Đồng (`BRONZE`): `+100 coin`
-  - Rương Bạc (`SILVER`): `+500 coin`
-  - Rương Vàng (`GOLD`): `+2000 coin`
-  - Mỗi lúc chỉ có 1 câu hỏi đang mở: phải trả lời trước khi mở rương khác (chống đổi câu hỏi). Trả lời sai thì mất rương.
-- **Cửa hàng & Sửa chữa:**
-  - Đạn pháo tự động 30mm: `100 coin / thùng 50 viên`
-  - Pháo laze (`Dam = 400`): `1000 coin / khẩu`
-  - Bộ nguồn pháo laze (`10` lần bắn, cần có pháo laze): `100 coin / bộ`
-  - Tên lửa (`Dam = 950`): `2000 coin / quả`
-  - Giáp cơ bản (`Armor = 500`): `1000 coin`
-  - Giáp tăng cường (`Armor = 1500`): `2000 coin`
-  - Sửa chữa tàu: `1 coin / 1 HP`
-- **Chiến đấu:**
-  - Đội trưởng gửi lời thách đấu, đội trưởng đối phương chấp nhận hoặc từ chối. Cả 2 đội bị khóa thành viên trong suốt trận.
-  - Chỉ hỗ trợ **1v1, 2v2, 3v3**. Hai đội phải có cùng số thành viên khi thách đấu và khi chấp nhận. Tất cả phi công phải trực tuyến, đã sẵn sàng và có HP lớn hơn 0 khi bắt đầu trận. Nếu thay đổi đội hình trước khi chấp nhận, phải cân bằng lại số thành viên hoặc từ chối lời mời.
-  - Mỗi lệnh `ATTACK` bắn 1 phát: `CANNON30` tốn 1 viên đạn, `LASER` tốn 1 lần bắn nguồn laze, `MISSILE` tốn 1 quả tên lửa.
-  - Turn-based PvP: the challenging team acts first. Teams alternate, rotating through living online pilots. The active pilot has 12 seconds to fire once or use `BATTLE_PASS`; timeout automatically advances the turn. Out-of-turn attacks and passes are rejected. Disconnected ships remain valid targets.
-  - 1 điểm `Armor` hấp thụ (và bị tiêu hao) 1 điểm `Dam`; sát thương dư trừ vào `HP` (không âm).
-  - Phi thuyền `HP == 0` bị hạ: không thể bắn và không bị nhắm bắn. Đội nào bị hạ toàn bộ phi thuyền trước sẽ **thua cuộc**.
-  - **Thưởng chiến thắng:** hạ toàn bộ đối phương → **mỗi thành viên** đội thắng nhận **+1000 coin**. Thắng do đối phương bỏ cuộc / đầu hàng không có thưởng.
-  - Đội trưởng có thể **đầu hàng** (`BATTLE_SURRENDER`) để kết thúc trận sớm.
-  - Trong trận không được sửa tàu hoặc lắp giáp (vẫn được mua đạn / vũ khí để tiếp tế).
-  - Khi đội không còn tàu sống trực tuyến, server xử bỏ cuộc nếu không còn phiên nào được khôi phục. Phiên web có 30 giây sau khi server phát hiện mất kết nối. Đăng xuất chủ động hủy quyền khôi phục.
-  - Kết quả mỗi phát bắn được thông báo realtime (`210`) cho cả 2 đội và lưu vào `data/accounts.txt`.
+- **Đội** tối đa 3 người. Đội trưởng mời, duyệt, loại thành viên và thách đấu. Hai đội phải bằng quân số: 1v1, 2v2 hoặc 3v3.
+- **Phi thuyền** có 1000 HP, một pháo 30mm với 50 viên. Tối đa 4 khẩu pháo, 4 tên lửa, 2 lớp giáp.
+- **Trận đấu theo lượt**: hai đội thay nhau, mỗi lượt một phi công, 12 giây để bắn, phòng thủ hoặc bỏ qua. Đội đi trước do server chọn ngẫu nhiên, đấu lại thì đổi bên.
+- **Sát thương** trừ vào khiên, rồi giáp, rồi HP. Tàu hết HP không bắn được nữa; đội mất hết tàu thì thua.
+- **Phòng thủ** (`DEFEND`) dựng khiên 400 điểm tới lượt kế tiếp của mình, không dùng hai lượt liên tiếp.
+- **Thưởng** cho mỗi người thắng là sát thương trung bình của đội (giáp và HP đối phương đã mất), tối đa 1000 coin. Hạ hết một đội đầy HP luôn được đủ 1000; đối phương đầu hàng hoặc bỏ cuộc cũng tính như vậy.
+- **Rớt mạng** giữa trận: client tự nối lại, server giữ chỗ 30 giây.
 
-Chi tiết lệnh, mã phản hồi và mẫu thông báo: xem [docs/PROTOCOL.md](docs/PROTOCOL.md).
+| Cửa hàng | Giá | Tác dụng |
+|---|---|---|
+| Đạn 30mm | 100 | 50 viên, 200 sát thương mỗi viên |
+| Pháo laser | 900 | 400 sát thương, mỗi khẩu thêm +100 |
+| Bộ nguồn laser | 100 | 10 lần bắn |
+| Tên lửa | 800 | 950 sát thương, dùng một lần |
+| Giáp cơ bản / tăng cường | 1000 / 2500 | +500 / +1500 giáp |
+| Sửa tàu | 1 mỗi HP | chỉ ngoài trận |
 
----
+Rương Đồng, Bạc, Vàng thưởng 150, 500, 2000 coin cho một câu trả lời đúng. Vì sao chọn những con số này: [docs/BALANCE.md](docs/BALANCE.md).
 
-## 3. Hướng dẫn biên dịch & chạy thử
+## 4. Điều khiển
 
-### Linux / macOS
-```bash
-make                          # Biên dịch -> ./server và ./client (gcc -Wall -Wextra -O2)
-./server 5500                 # Terminal 1: Khởi động Server
-./client 127.0.0.1 5500       # Terminal 2, 3, ...: Khởi động các Client
-make test                     # Build + chạy toàn bộ kiểm thử (cần python3)
-make clean                    # Dọn dẹp file biên dịch
-```
+**Trình duyệt.** Mọi việc đều có nút bấm, và làm được chỉ bằng bàn phím:
 
-### Windows (MinGW-w64)
-```bash
-mingw32-make                  # -> server.exe, client.exe
-server.exe 5500
-client.exe 127.0.0.1 5500
-mingw32-make test
-```
-
-Nếu MinGW cũ báo `readdir: Invalid argument` khi đường dẫn có dấu tiếng Việt, dùng đường dẫn ngắn trong PowerShell.
-
-```powershell
-$short = (New-Object -ComObject Scripting.FileSystemObject).GetFolder($PWD.Path).ShortPath
-make -C $short
-```
-
-Tài khoản mẫu: `pilot1` … `pilot6`, mật khẩu `123456` (500 coin mỗi tài khoản).
-
-> Lưu ý: tài khoản & phi thuyền được lưu bền vững trong `data/accounts.txt`; đội chơi và trận đấu chỉ tồn tại trong bộ nhớ khi server đang chạy.
-
----
-
-## 4. Demo & Kiểm thử
-
-- **Báo cáo chi tiết đồ án:** [docs/BAO_CAO.md](docs/BAO_CAO.md) – kiến trúc, giao thức, luật chơi chốt, cài đặt, kiểm thử.
-- **Kịch bản demo từng bước:** [docs/DEMO.md](docs/DEMO.md) – 2 đội × 3 phi công, toàn bộ chức năng và tình huống mất kết nối giữa trận.
-- **Kiểm thử tự động:** `make test` chạy 7 bộ test qua TCP thật (mỗi bộ khởi động server trên bản sao tạm của `data/` và cổng ngẫu nhiên, không làm thay đổi dữ liệu repo):
-
-| Bộ test | Phạm vi |
+| Phím | Tác dụng |
 |---|---|
-| `test_team.py` | 9 lệnh quản lý đội, thông báo `210`, các trường hợp biên |
-| `test_economy.py` | 3 loại rương, 6 vật phẩm, giới hạn slot, thiếu coin, sửa tàu, lỗi ghi file |
-| `test_battle.py` | Thách đấu, công thức Armor/HP, 3 loại vũ khí, thắng/thua, thưởng chiến thắng, đầu hàng, bỏ cuộc khi mất kết nối |
-| `test_client.py` | Điều khiển client CLI thật qua stdin/stdout |
-| `test_sessions.py` | Chuyển dữ liệu, giới hạn đăng nhập, phòng chờ và nối lại trận |
-| `test_ui.py` | Cổng web, chế độ LAN và thời gian mỗi lượt |
-| `test_e2e.py` | Kịch bản tích hợp 3 vs 3 đầy đủ, mất kết nối giữa trận, dữ liệu phân mảnh, 60 kết nối đồng thời |
+| `1` – `5`, `R` | mở trang Hangar, Squads, Chests, Shop, Battle, Records |
+| `Q` `W` `E` | trong trận: bắn pháo 30mm, laser, tên lửa vào mục tiêu đang chọn |
+| `D` hoặc `6`, `P` | phòng thủ, bỏ lượt |
+| `Tab`, `Enter`, `Esc` | đi qua các nút, bấm nút, đóng hộp thoại |
 
-- Kiểm tra riêng thời hạn bằng `python tests/test_expiry.py` (khoảng 1 phút). Chạy `python tests/browser_recovery.py` với Python Playwright và Chromium để thử tắt rồi mở cổng web giữa trận.
-- **Log kết quả cũ:** [docs/test-logs/](docs/test-logs/) (Linux – gcc 13, Windows – MinGW gcc 15). Toàn bộ test cũng được chạy với server biên dịch bằng `-fsanitize=address,undefined` trên Linux, không phát hiện lỗi bộ nhớ (server không cấp phát động).
+Tải lại trang hoặc mất mạng dưới 30 giây không làm mất chỗ trong trận. Một trình duyệt mở được tối đa năm tab cho một địa chỉ; cần người thứ sáu trên cùng máy thì mở cửa sổ ẩn danh hoặc `http://localhost:8080`.
+
+**Dòng lệnh.** Gõ số để chọn chức năng, nhấn `Enter` để xem lại menu:
+
+| Số | Nhóm |
+|---|---|
+| 1 – 4, 23 | tài khoản, trạng thái tàu, thông báo |
+| 5 – 13 | đội |
+| 14 – 16 | mở rương, cửa hàng, sửa tàu |
+| 17 – 19, 25, 26, 29 | thách đấu, sẵn sàng, đấu lại |
+| 20 – 22, 24, 27, 30 | trong trận: xem, tấn công, đầu hàng, bỏ lượt, phòng thủ, bắn nhanh |
+| 28, 31 – 33 | nhật ký trận, thống kê, xếp hạng, lịch sử |
+| 34 – 39 | năm dịch vụ và bộ giải mã tín hiệu |
+
+Bắn nhanh (30) nhận một mã: `L1` là bắn laser (`C` pháo 30mm, `L` laser, `M` tên lửa) vào tàu thứ nhất của đối phương. Mất mạng thì client tự nối lại và lấy lại chỗ trong trận. Trên Windows, hãy gõ tên đội và tên tệp không dấu: console dùng bảng mã riêng nên chữ có dấu tới nơi sẽ sai.
+
+## 5. Năm dịch vụ đi kèm
+
+`./server 5500` chạy luôn cả năm. Client dòng lệnh mở chúng từ menu; phần lớn cũng nói chuyện được bằng `nc`.
+
+| Dịch vụ | Cổng | Dùng để | Mô hình server |
+|---|---|---|---|
+| [PORTAL](docs/services/PORTAL.md) | TCP 5501 | Xem hồ sơ, bảng xếp hạng, lịch sử; một tài khoản mở nhiều cửa sổ | mỗi khách một tiến trình `fork()` |
+| [OBSERVER](docs/services/OBSERVER.md) | TCP 5502 | Xem trực tiếp các trận đang diễn ra | một vòng `select()` |
+| [VAULT](docs/services/VAULT.md) | TCP 5503 | Mã hóa, giải mã tệp bằng Caesar, ví dụ kế hoạch tác chiến | đa luồng hoặc `poll()` |
+| [BEACON](docs/services/BEACON.md) | UDP 5504 | Tìm server trong LAN, phân giải tên miền | tín hiệu `SIGIO` |
+| [ARCHIVE](docs/services/ARCHIVE.md) | UDP 5505 | Tải báo cáo trận, chia sẻ tệp với đồng đội | giao thức tin cậy tự thiết kế trên UDP |
+
+Tùy chọn của server:
+
+```
+./server <cổng> [--local] [--services fixed|random|off] [--vault-engine threads|poll]
+                [--first-turn random|challenger|defender] [--turn-seconds 5-300]
+./server --service <TÊN> <cổng> [--game-port P] [--engine threads|poll] [--local]
+```
+
+## 6. Kiểm thử
+
+```bash
+make test                               # Windows: mingw32-make test
+python3 tests/run_all.py test_battle    # chỉ chạy một bộ
+```
+
+Các bộ kiểm thử chạy server và client thật, song song, trên bản sao tạm của `data/` nên không đụng tới tài khoản của bạn. Log của bản nộp trên hai hệ điều hành ở [docs/test-logs/](docs/test-logs/), cách kiểm thử và kết quả ở [mục 8 của báo cáo](docs/BAO_CAO.md#8-kiểm-thử).
+
+## 7. Thư mục
+
+```
+common/         dùng chung: socket Windows / Linux, hằng số game, kết nối dòng văn bản, giao thức VAULT và ARCHIVE
+src/server/     server game: vòng lặp poll(), tài khoản, đội, rương, cửa hàng, trận đấu, thống kê
+src/services/   năm dịch vụ và phần khởi động, dừng chúng
+src/client/     client dòng lệnh
+src/client/web/ giao diện web
+play.mjs        cổng nối trình duyệt với server TCP
+data/           tài khoản, câu hỏi; khi chạy sinh thêm lịch sử, báo cáo trận, tệp chia sẻ
+tests/, tools/  kiểm thử; mô phỏng cân bằng và đo tốc độ
+docs/           tài liệu
+```
+
+`data/accounts.txt` bị server ghi lại ngay lần chạy đầu tiên (mật khẩu chữ thường được băm) và mỗi khi có người mua đồ hoặc bắn nhau, nên đừng commit nó sau khi chơi thử.
+
+## 8. Tài liệu
+
+| Tài liệu | Nội dung |
+|---|---|
+| [BAO_CAO.md](docs/BAO_CAO.md) | Báo cáo đồ án: kiến trúc, thiết kế, kiểm thử, hạn chế |
+| [PROTOCOL.md](docs/PROTOCOL.md) | Đặc tả giao thức của server game |
+| [HOMEWORK.md](docs/HOMEWORK.md) | Kiến thức HW5 – HW8 nằm ở đâu và cách thử từng phần |
+| [docs/services/](docs/services/) | Giao thức và thiết kế của từng dịch vụ |
+| [BALANCE.md](docs/BALANCE.md) | Số liệu mô phỏng đằng sau giá và sát thương |
+| [DEMO.md](docs/DEMO.md) | Kịch bản demo từng bước |
+| [TASK_SPLIT.md](docs/TASK_SPLIT.md) | Phân công và trạng thái các issue |

@@ -1,0 +1,28 @@
+# Run at 2026-12-30T00:04:57 on Linux 6.6.87.2-microsoft-standard-WSL2 (x86_64), Python 3.12.3
+# Suite: PORTAL service: fork per visitor, login windows (HW5.1, HW6.2)
+# Result: PASSED in 22.5s
+
+--- accounts
+[PASS] One account in many windows, one account per window; LOGOUT frees the window
+[PASS] QUIT and a closed socket are counted at once
+--- lock
+[PASS] Wrong passwords count together, both sides see the lock (Status 0) and its end (Status 1)
+--- data
+[PASS] Profiles, leaderboards and history equal the game's own answers; bad arguments are refused
+[PASS] Glued, split, endless and half-closed input is handled line by line
+--- alone
+[PASS] Without the game: 503, and the windows stay open
+--- places
+[PASS] 64 places, at most half of them for one address: whoever finds none is told, every place is used again after about 300 visits, no zombies
+--- limits
+[PASS] Silent, dripping and deaf visitors are dropped in time; a busy one stays and never waits
+[PASS] The client shows why its window was closed
+--- menu
+[PASS] Every item of the menu, shown as tables
+[PASS] End of input at every prompt, a lost connection and a missing service all end the menu
+--- processes
+[PASS] kill -9 frees the window at once; without processes or descriptors PORTAL refuses or waits
+--- crash
+[PASS] kill -9 of the server ends every visitor; the restart gets the same ports at once
+
+ALL PORTAL TESTS PASSED!

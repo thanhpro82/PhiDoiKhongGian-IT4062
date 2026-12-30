@@ -1,0 +1,38 @@
+# Run at 2026-12-30T07:09:34 on Windows 11 (AMD64), Python 3.13.11
+# Suite: BEACON service: names and discovery over UDP (HW8.2)
+# Result: PASSED in 21.0s
+
+--- names
+[PASS] Names and addresses, with and without an answer, as the resolver of this machine knows them
+[PASS] Digits and dots that are not a.b.c.d with groups up to 255 are invalid addresses
+[PASS] The number and the line end of a question come back; a whole C buffer is accepted
+[PASS] Everything else is ignored, above all the answers of the service itself
+--- load
+[PASS] 200 questions in one burst: every one gets its own answer
+[PASS] 1000 questions one after another: no wake-up is lost
+[PASS] Still answering during and after a flood from four sides
+[PASS] Not a single wake-up while nobody asks
+--- asking_the_game
+[PASS] The game is asked when somebody asks, and already the first answer has its numbers
+[PASS] A crowd that keeps asking for 2.3 s costs the game 2 more questions
+[PASS] A game that hangs, stops or comes back: '-' instead of numbers, then numbers again
+--- real_game
+[PASS] The numbers follow a real game, and BEACON gives its port back when the game stops
+--- slow_lookups
+[PASS] DISCOVER during slow lookups: 0.3 ms, at most 55 ms
+--- forgotten
+[SKIP] forgotten_inside: needs Linux with user namespaces and iproute2
+--- client
+[PASS] The menu asks until an empty line and shows the answers of the homework
+[PASS] A lost question and a lost answer: the client asks again and gets the answer
+[PASS] Late copies of an old answer are not taken for the next one
+[PASS] Control characters never reach the terminal; a closed port is reported at once
+[PASS] Nobody answers: four tries, then a clear message
+--- finding
+[PASS] A single server is chosen without a question
+[PASS] DISCOVER goes twice to this machine, to everybody, to every network: ['127.0.0.1', '127.255.255.255', '172.24.79.255', '192.168.3.255', '255.255.255.255']
+[PASS] Several servers: one row each with the newest numbers, strange answers ignored, choice or cancel
+--- lan
+[SKIP] lan_inside: needs Linux network namespaces
+
+ALL BEACON TESTS PASSED!

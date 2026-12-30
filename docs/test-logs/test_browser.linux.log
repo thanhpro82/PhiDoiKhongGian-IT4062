@@ -1,0 +1,5 @@
+# Run at 2026-12-30T00:04:57 on Linux 6.6.87.2-microsoft-standard-WSL2 (x86_64), Python 3.12.3
+# Suite: Web interface in a real browser (#12, #14)
+# Result: SKIPPED in 2.2s
+
+Skipped: this test needs Node 22, found v18.19.1

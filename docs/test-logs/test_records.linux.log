@@ -1,0 +1,23 @@
+# Run at 2026-12-30T00:04:57 on Linux 6.6.87.2-microsoft-standard-WSL2 (x86_64), Python 3.12.3
+# Suite: Statistics, leaderboards, results, rematch (#19, #20)
+# Result: PASSED in 21.3s
+
+--- leaderboards
+[PASS] 400 random matches: every leaderboard, profile and history equals an independent calculation
+--- persistence
+[PASS] Copied, cut off and rescued rows are counted exactly once across restarts
+[PASS] A match that cannot be written yet is kept and written later, once
+[PASS] A second server on the same data directory refuses to start
+--- killed
+[PASS] kill -9 during saves, 12 times: no damaged file, no lost purchase, reward and history agree (0 wins)
+--- reports
+[PASS] Reports are kept for the newest 500 matches and for all that anybody still sees in HISTORY
+--- rewards
+[PASS] A surrender pays for the damage done; an untouched match pays and counts nothing
+[PASS] A victory pays for the damage done as well: wins against a wreck are worth one coin
+--- postponed
+[PASS] A reward that could not be saved is saved as soon as the disk works again
+--- rematch
+[PASS] REMATCH asks the last opponent, checks every rule and never reaches a namesake
+
+ALL RECORD TESTS PASSED!

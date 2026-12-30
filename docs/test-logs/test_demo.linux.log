@@ -1,0 +1,5 @@
+# Run at 2026-12-30T00:04:57 on Linux 6.6.87.2-microsoft-standard-WSL2 (x86_64), Python 3.12.3
+# Suite: The demo script, typed step by step
+# Result: PASSED in 29.3s
+
+58 steps of docs/DEMO.md behave as described.

@@ -1,0 +1,85 @@
+# Run at 2026-12-30T07:09:34 on Windows 11 (AMD64), Python 3.13.11
+# Suite: ARCHIVE service: reliable file transfer over UDP (HW5.2)
+# Result: PASSED in 24.3s
+
+--- engine
+1 ms, no limit             5242880 bytes in    71 ms,    0 of 4370 blocks sent again
+200 ms, no limit           1048576 bytes in  3200 ms,    0 of 874 blocks sent again
+40 ms, 1 Mbit/s            1048576 bytes in  8583 ms,    0 of 874 blocks sent again
+... neighbours swapped     1048576 bytes in  8610 ms,    0 of 874 blocks sent again
+... with a short queue     1048576 bytes in  8583 ms,   34 of 874 blocks sent again
+80 ms, 256 kbit/s          1048576 bytes in 33451 ms,    0 of 874 blocks sent again
+5 ms, 20 Mbit/s, 1 % lost  5242880 bytes in  2244 ms,   40 of 4370 blocks sent again
+2 ms, 20 % lost            5242880 bytes in  1506 ms, 1088 of 4370 blocks sent again
+... 5 % damaged, 10 % late 5242880 bytes in  2395 ms, 2031 of 4370 blocks sent again
+500 random networks (up to 40 % lost, 30 % repeated, 20 % damaged, 50 % late): every copy identical, slowest 22 s
+--- rules
+OK  an unverified address gets 22 bytes and costs no memory; a cookie cannot be stolen
+OK  unknown sessions get RESET; damaged, cut and overlong packets get no answer
+OK  a lost last ACK is asked for again; a late copy of OPEN does not start a second download
+OK  a lost last answer is repeated; repeated OPEN and END never save a file twice
+OK  a changed file is refused (CRC32 of the whole file); cancelling cleans up at once
+OK  three downloads through one port do not disturb each other
+--- names
+OK  27 wrong paths and 28 wrong names refused for GET and PUT, no file touched
+OK  links are neither listed, followed nor written through (eve/plan.txt, ann/link.txt)
+OK  'Ann' and 'ann' are two pilots, 'Plan.TXT' and 'plan.txt' one file
+--- limits
+OK  64 places, at most 32 for one address, and they are free again after RESET
+OK  5 MB + 1 byte is refused by the client and by the service
+OK  20 files and 5 MB for each pilot, uploads in progress included
+OK  replacing a file does not disturb a download of the old one
+not tested here: a disk that is almost full
+--- tickets
+OK  a 1 MB download takes no notice of a game server that hangs; uploads give up after 3.0 s and work again later
+OK  without a game server uploads are refused at once
+--- lost_1
+1% lost, 0.2% repeated, 0.1% damaged, 0.5% late; every copy is identical:
+    0 bytes: up 0.07 s, down 0.01 s
+    1 bytes: up 0.01 s, down 0.01 s
+    1199 bytes: up 0.08 s, down 0.02 s
+    1200 bytes: up 0.41 s, down 0.02 s, up sent again: 1 khoi bi mat
+    1201 bytes: up 0.02 s, down 0.04 s
+    1048576 bytes: up 0.19 s, down 0.15 s, up sent again: 15 khoi bi mat
+    5242880 bytes: up 0.86 s, down 0.65 s, up sent again: 76 khoi bi mat
+--- lost_5
+5% lost, 1.2% repeated, 0.5% damaged, 2.5% late; every copy is identical:
+    0 bytes: up 0.02 s, down 0.01 s
+    1 bytes: up 0.03 s, down 0.21 s
+    1199 bytes: up 0.03 s, down 0.03 s
+    1200 bytes: up 0.17 s, down 0.02 s
+    1201 bytes: up 0.02 s, down 0.02 s
+    1048576 bytes: up 0.39 s, down 0.41 s, up sent again: 84 khoi bi mat
+    5242880 bytes: up 1.57 s, down 1.13 s, up sent again: 380 khoi bi mat
+--- lost_20
+20% lost, 5.0% repeated, 2.0% damaged, 10.0% late; every copy is identical:
+    0 bytes: up 1.74 s, down 0.01 s, up sent again: 1 khoi bi mat
+    1 bytes: up 0.11 s, down 0.20 s
+    1199 bytes: up 0.02 s, down 0.02 s
+    1200 bytes: up 0.36 s, down 0.21 s, up sent again: 2 khoi bi mat
+    1201 bytes: up 2.06 s, down 0.27 s
+    1048576 bytes: up 0.53 s, down 1.48 s, up sent again: 342 khoi bi mat
+    5242880 bytes: up 3.43 s, down 3.21 s, up sent again: 1810 khoi bi mat
+--- crowd
+OK  30 uploads and 30 downloads at the same time, every copy identical, 1.1 s
+OK  one client on loopback, 5 MB: upload 16 MB/s, download 16 MB/s
+--- fuzz
+OK  8000 fuzzed packets: still serving, 8 KB more memory, 0 more open files, 0 unfinished uploads
+--- vanished
+OK  silent and stuck clients are dropped after 2.1 s, their files closed and removed; only 32 packets went to a client that never answered
+--- hostile_service
+OK  the client refuses wrong names, sizes and checksums, shows no control characters, leaves no half files
+OK  it gives up when nobody is at the address, and after ten seconds of silence
+--- menu
+OK  the report of a real match: listed, chosen by number, saved into a folder
+OK  an existing file is replaced only after 'y'; a failed download leaves nothing behind
+OK  upload with a real ticket; without a game the menu still lists and explains why it cannot upload
+OK  Enter cancels a running transfer in both directions
+--- restart
+OK  a restarted service ends old sessions at once and removes their files
+OK  download: the client notices the restart after 0.8 s
+OK  upload: the client notices the restart after 0.4 s
+--- plans
+OK  a plan is encrypted, shared, downloaded and readable only with the right key
+
+All ARCHIVE tests passed.

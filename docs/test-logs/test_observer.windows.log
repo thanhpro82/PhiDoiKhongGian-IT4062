@@ -1,0 +1,26 @@
+# Run at 2026-12-30T07:09:34 on Windows 11 (AMD64), Python 3.13.11
+# Suite: OBSERVER service: live viewers with select (HW7.2)
+# Result: PASSED in 14.1s
+
+--- matches
+[PASS] 1v1 and 2v2 at once: 34 lines, complete, in order and equal for every viewer
+[PASS] After every action MATCHES equals BATTLE_STATUS UI; a late viewer starts from the same state
+[PASS] LOG lines equal BATTLE_LOG, RESULT equals the row in the history, UNWATCH stops the feed
+--- restart
+[PASS] The game server crashed and came back: viewers are told, old matches leave, new ones are right
+--- accounts
+[PASS] Login rules, one account in several windows, WHO, and the lock shared with the game
+--- commands
+[PASS] Glued, single bytes, too long, NUL, noise: every command is answered once and in order
+--- resync
+[PASS] Lost and found again: matches survive or are reported gone, also when a number is used twice
+--- crowd
+[PASS] 100 viewers and no more, 32 of them from one computer; silent visitors give way; 32 password checks at a time
+--- deaf
+[PASS] A viewer that never reads is dropped after 1.5 s; the others got 175 lines each, the slowest after 32 ms
+--- logins
+[PASS] 20 logins at once took 2.7 s; meanwhile 128 turns reached a viewer, the slowest after 1 ms
+--- menu
+[PASS] The menu: login, list, live view in words with both squads, logout, back
+
+ALL OBSERVER TESTS PASSED!

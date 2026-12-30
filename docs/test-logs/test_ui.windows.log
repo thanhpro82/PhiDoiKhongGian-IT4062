@@ -1,0 +1,26 @@
+# Run at 2026-12-30T07:09:34 on Windows 11 (AMD64), Python 3.13.11
+# Suite: Web gateway, LAN mode and timed battle turns
+# Result: PASSED in 48.2s
+
+--- http_rules
+[PASS] Files, hosts, origins, commands of the services and repeated commands
+--- options
+[PASS] Wrong options, port 80
+--- crowd
+[PASS] An address with 300 open connections gets no more, others still do
+--- slow_links
+[PASS] The first visit takes 209 KB, a reload almost nothing
+--- battle
+[PASS] Squads, readiness, turns, shield, timeout and result reach both pages
+--- sessions
+[PASS] Take-over after a reload, silent pages, five tabs per browser, a hundred pages
+--- local_network
+[PASS] --lan serves the address it prints, and nothing is open without it
+--- texts
+[PASS] 136 refusals and 23 notices of the server have an English text
+--- rewards
+[PASS] The page shows the reward that the server pays
+--- clean_checkout
+[PASS] A fresh copy builds itself, plays, and stops its server with Ctrl+C
+
+Web gateway tests passed.

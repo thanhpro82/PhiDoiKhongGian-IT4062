@@ -1,0 +1,20 @@
+# Run at 2026-12-30T00:04:57 on Linux 6.6.87.2-microsoft-standard-WSL2 (x86_64), Python 3.12.3
+# Suite: Two computers simulated with network namespaces (#15)
+# Result: PASSED in 18.9s
+
+--- full_match
+[PASS] 2v2 from five computers: 19 shots, the same result on every screen, each winner is paid once
+--- own_turn
+[PASS] Cable out in the own turn: noticed after 9.9 s, the opponent had the turn after 11.8 s, the pilot was back after 12.1 s with the state of the server
+--- rival_turn
+[PASS] Cable out in the opponent's turn: he fired after 0.0 s, the pilot was back after 12.1 s and saw the hit that she had missed
+--- moved
+[PASS] The session follows a computer whose address changed
+--- gone
+[PASS] Cable out for good: forfeit after 3.9 s, the winner gets 400 coins for 2 hits, the loser learns it after the next login
+--- discovery
+[PASS] --find reaches the server without knowing its address, and says so when there is none
+--- services
+[PASS] One account in PORTAL windows on two computers; VAULT encrypts for both
+
+ALL LAN TESTS PASSED!

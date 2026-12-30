@@ -1,67 +1,50 @@
 # PHÂN CÔNG CÔNG VIỆC NHÓM (3 THÀNH VIÊN)
 
-Project đã được khởi tạo sẵn phần **hạ tầng dùng chung** (`Makefile`, `common/`, `docs/PROTOCOL.md`, `src/server/main.c`, `src/client/main.c` và module mẫu `src/server/auth.c`) để cả 3 thành viên có thể biên dịch, chạy server/client, đăng nhập và phát triển song song trên các file riêng biệt mà **không bị xung đột code (merge conflict)**.
+- **Thành (TV1, trưởng nhóm):** Nguyễn Tuấn Thành, 20235833
+- **Khải (TV2):** Đặng Xuân Khải, 20235749
+- **Khánh (TV3):** Nguyễn Đức Nam Khánh, 20235755
 
-## Trạng thái hoàn thành
+Mỗi thành viên phụ trách một nhóm tệp, dùng chung đặc tả [PROTOCOL.md](PROTOCOL.md), nên có thể làm song song mà ít khi xung đột khi gộp nhánh.
 
-| Issue | Nội dung | Phụ trách | File chính | Trạng thái |
+## 1. Theo issue
+
+| Issue | Nội dung | Phụ trách | Tệp chính | Trạng thái |
 |---|---|---|---|---|
-| #5 | Vòng đời đội chơi (tạo, tra cứu, rời đội) | Thành (TV1) | `src/server/team.c` | ✅ Hoàn thành (PR #11) |
-| #6 | Tuyển quân & quyền Đội trưởng | Thành (TV1) | `src/server/team.c` | ✅ Hoàn thành (PR #11) |
-| #7 | Rương kho báu & ngân hàng câu hỏi | Khải (TV2) | `src/server/chest.c`, `data/questions.txt` | ✅ Hoàn thành |
-| #8 | Cửa hàng trang bị & sửa chữa tàu | Khải (TV2) | `src/server/shop.c` | ✅ Hoàn thành |
-| #9 | Thách đấu đội & quản lý trận đấu | Khánh (TV3) | `src/server/battle.c` | ✅ Hoàn thành |
-| #10 | Cơ chế chiến đấu & phân định thắng/thua | Khánh (TV3) | `src/server/battle.c` | ✅ Hoàn thành |
-| #4 | Tích hợp, kiểm thử end-to-end & demo | Cả nhóm | `src/client/main.c`, `tests/`, `docs/DEMO.md` | ✅ Hoàn thành |
+| #4 | Tích hợp, client, kiểm thử end-to-end, demo | Cả nhóm, Khánh chủ trì | `src/client/`, `tests/`, [DEMO.md](DEMO.md) | ✅ |
+| #5, #6 | Vòng đời đội chơi, tuyển quân, quyền đội trưởng | Thành (TV1) | `src/server/team.c` | ✅ PR #11 |
+| #7, #8 | Rương & ngân hàng câu hỏi, cửa hàng & sửa tàu | Khải (TV2) | `src/server/chest.c`, `shop.c`, `data/questions.txt` | ✅ |
+| #9, #10 | Thách đấu, vũ khí – giáp – HP, thắng thua | Khánh (TV3) | `src/server/battle.c` | ✅ |
+| #12 | Giao diện trận đấu: hiệu ứng, lượt, kết quả | Khải | `src/client/web/`, `tests/test_browser.mjs` | ✅ |
+| #13 | Câu hỏi theo độ khó, không lặp; cân bằng giá và thưởng | Khải | `chest.c`, `shop.c`, `data/questions.txt` | ✅ |
+| #14 | Responsive, bàn phím, trợ năng, chống bấm trùng | Khải | `src/client/web/` | ✅ |
+| #15 | Tự kết nối lại, khôi phục phiên và trận | Thành | `auth.c`, `main.c`, `play.mjs`, `src/client/session.c`, `tests/test_recovery.py`, `tests/test_lan.py` | ✅ trừ việc thử trên nhiều máy thật |
+| #16 | Băm mật khẩu, giới hạn đăng nhập | Thành | `auth.c`, `credentials.c`, `workers.c` | ✅ PR #21 |
+| #17 | Phòng chờ, sẵn sàng, hết hạn lời mời | Thành | `team.c` | ✅ PR #21 |
+| #18 | Phòng thủ, đội đi trước, đồng hồ, nhật ký trận, cân bằng | Khánh | `battle.c`, `battle_log.c`, `tools/balance_sim.py`, [BALANCE.md](BALANCE.md) | ✅ |
+| #19 | Thống kê, bảng xếp hạng | Khánh | `records.c`, `stats.c` | ✅ |
+| #20 | Lịch sử trận, đấu lại | Khánh | `records.c`, `battle.c` | ✅ |
 
-| — | Chốt luật chơi (thưởng thắng, đầu hàng, chống đổi câu hỏi) & báo cáo | Khánh (TV3) | `battle.c`, `chest.c`, `docs/BAO_CAO.md` | ✅ Hoàn thành |
+## 2. Phần áp dụng kiến thức HW5 – HW8
 
-Chạy `make test` để kiểm chứng toàn bộ (log ở `docs/test-logs/`). Báo cáo tổng hợp: [docs/BAO_CAO.md](BAO_CAO.md).
+Năm dịch vụ mạng và các kỹ thuật dùng trong server game chưa gắn với issue nào, nên khi bảo vệ nhóm tự chia người trình bày. Bảng đối chiếu đầy đủ ở [HOMEWORK.md](HOMEWORK.md).
 
----
+| Phần | Kiến thức | Tệp |
+|---|---|---|
+| Server game | `poll()`, non-blocking, `readv` / `writev`, luồng băm mật khẩu | `src/server/main.c`, `net.c`, `workers.c` |
+| PORTAL | `fork()`, `SIGCHLD`, đăng nhập nhiều cửa sổ | `src/services/portal.c` |
+| OBSERVER | `select()` | `src/services/observer.c` |
+| VAULT | đa luồng và `poll()`, thông điệp Opcode – Length – Payload | `src/services/vault*.c`, `common/vault.c` |
+| BEACON | UDP, `SIGIO`, DNS | `src/services/beacon.c` |
+| ARCHIVE | giao thức truyền tệp tin cậy trên UDP | `src/services/archive.c`, `common/stp.c` |
 
-## Thành viên 1 — Hạ tầng mạng, Xác thực & Quản lý Đội chơi
-- **File đã khởi tạo làm nền tảng:** `common/*`, `src/server/main.c`, `src/server/auth.c`
-- **File cần hoàn thiện (`TODO`):**
-  - `src/server/team.c`:
-    - `cmd_team_create` — Tạo đội (người tạo là Đội trưởng, tối đa 3 thành viên)
-    - `cmd_team_list`, `cmd_team_info` — Xem danh sách đội & thông tin đội
-    - `cmd_team_invite`, `cmd_team_accept_invite` — Mời & chấp nhận lời mời vào đội
-    - `cmd_team_request`, `cmd_team_approve` — Xin vào đội & Đội trưởng phê duyệt
-    - `cmd_team_kick`, `cmd_team_leave` — Kick thành viên & rời đội (chuyển quyền đội trưởng / giải tán đội)
-- **Kiểm thử:** Đăng ký 4 tài khoản, tạo đội, mời/xin vào đội, kiểm tra giới hạn 3 người/đội, kick & rời đội.
+## 3. Quy trình Git
 
----
-
-## Thành viên 2 — Hệ thống Kinh tế: Rương kho báu (Quiz) & Cửa hàng / Sửa chữa
-- **File cần hoàn thiện (`TODO`):**
-  - `src/server/chest.c`:
-    - `chest_load_questions` — Đọc ngân hàng câu hỏi từ `data/questions.txt`
-    - `cmd_chest_open` — Mở rương Đồng (100c) / Bạc (500c) / Vàng (2000c), trả về câu hỏi
-    - `cmd_chest_answer` — Kiểm tra đáp án, cộng coin & lưu vào `data/accounts.txt`
-  - `src/server/shop.c`:
-    - `cmd_shop_buy` — Mua đạn 30mm (`100c/50v`), pháo laze (`1000c`), bộ nguồn laze (`100c/10 bắn`), tên lửa (`2000c`), giáp cơ bản (`1000c/+500`), giáp tăng cường (`2000c/+1500`); kiểm tra giới hạn tối đa **4 pháo, 4 tên lửa, 2 lớp giáp**
-    - `cmd_ship_repair` — Sửa chữa tàu (`1 coin / 1 HP`, tối đa `1000 HP`)
-- **Kiểm thử:** Mở đủ 3 loại rương, kiểm tra cộng coin, mua vượt giới hạn slot, mua thiếu coin, sửa tàu.
-
----
-
-## Thành viên 3 — Thách đấu, Chiến đấu theo đội & Hoàn thiện Client
-- **File cần hoàn thiện (`TODO`):**
-  - `src/server/battle.c`:
-    - `cmd_challenge_send`, `cmd_challenge_accept`, `cmd_challenge_decline` — Gửi, chấp nhận & từ chối lời mời thách đấu giữa 2 đội trưởng
-    - `cmd_battle_status` — Xem HP & Armor của tất cả phi thuyền 2 đội
-    - `cmd_attack` — Xử lý tấn công (`CANNON30` Dam=10, `LASER` Dam=100, `MISSILE` Dam=800), tính giảm sát thương theo giáp (1 Armor giảm 1 Dam), phát thông báo `210` cho cả 2 đội và kết thúc trận khi toàn bộ phi thuyền một đội có `HP == 0`
-  - `src/client/main.c` *(tùy chọn nâng cao)*: Cải thiện giao diện hiển thị bảng trạng thái chiến đấu & thông báo realtime.
-- **Kiểm thử:** 2 đội (mỗi đội 2–3 người) thách đấu, bắn đủ 3 loại vũ khí, kiểm tra hấp thụ giáp và kết thúc trận đấu.
-
----
-
-## Quy trình làm việc Git gợi ý
 ```bash
-# Mỗi thành viên tạo branch riêng từ main:
-git checkout -b feat/team      # TV1
-git checkout -b feat/economy   # TV2
-git checkout -b feat/battle    # TV3
+git checkout main && git pull
+git checkout -b feat/<ten-viec>      # mỗi việc một nhánh
+make test                            # chạy hết kiểm thử trước khi đẩy lên
+git push -u origin feat/<ten-viec>   # rồi mở pull request, ghi "Closes #<issue>"
 ```
-Vì mỗi thành viên code trên các file `.c` độc lập và dùng chung đặc tả trong `docs/PROTOCOL.md`, khi merge vào `main` sẽ gần như không có xung đột.
+
+- Đổi lệnh hoặc giá thì sửa cả `docs/PROTOCOL.md`: `tests/test_docs.py` báo lỗi nếu quên.
+- Không commit `data/accounts.txt` sau khi chạy thử: server ghi lại tệp này ngay lần khởi động đầu tiên (băm mật khẩu) và mỗi khi có người mua đồ hoặc bắn nhau.

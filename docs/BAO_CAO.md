@@ -3,13 +3,13 @@
 **Học phần:** IT4062 – Lập trình mạng  
 **Nhóm thực hiện:**
 
-| Thành viên | Vai trò | Phụ trách chính |
-|---|---|---|
-| Nguyễn Tuấn Thành (TV1, trưởng nhóm) | Hạ tầng mạng, xác thực, đội chơi | `src/server/main.c`, `auth.c`, `team.c` |
-| Khải (TV2) | Hệ thống kinh tế | `src/server/chest.c`, `shop.c`, `data/questions.txt` |
-| Khánh (TV3) | Thách đấu & chiến đấu, client, tích hợp | `src/server/battle.c`, `src/client/main.c`, `tests/` |
+| Thành viên | MSSV | Phụ trách chính | Issue |
+|---|---|---|---|
+| Nguyễn Tuấn Thành (TV1, trưởng nhóm) | 20235833 | Hạ tầng mạng, xác thực, đội chơi, khôi phục phiên | #5, #6, #15, #16, #17 |
+| Đặng Xuân Khải (TV2) | 20235749 | Kinh tế, câu hỏi, giao diện web | #7, #8, #12, #13, #14 |
+| Nguyễn Đức Nam Khánh (TV3) | 20235755 | Trận đấu, thống kê, lịch sử, client, tích hợp | #4 (chủ trì), #9, #10, #18, #19, #20 |
 
-**Mã nguồn:** ngôn ngữ C (C99), không dùng thư viện ngoài; chạy trên Linux (gcc) và Windows (MinGW-w64).
+**Mã nguồn:** C (gnu11), chạy trên Linux (gcc) và Windows (MinGW-w64). Thư viện ngoài duy nhất là OpenSSL trên Linux để băm mật khẩu; Windows dùng CNG có sẵn. Giao diện web là JavaScript thuần, cần Node.js nhưng không cần gói npm nào.
 
 ---
 
@@ -19,61 +19,50 @@
 2. [Phân công & tiến độ](#2-phân-công--tiến-độ)
 3. [Kiến trúc hệ thống](#3-kiến-trúc-hệ-thống)
 4. [Giao thức tầng ứng dụng](#4-giao-thức-tầng-ứng-dụng)
-5. [Luật chơi (bản chốt) và lý do thiết kế](#5-luật-chơi-bản-chốt-và-lý-do-thiết-kế)
+5. [Luật chơi và lý do thiết kế](#5-luật-chơi-và-lý-do-thiết-kế)
 6. [Chi tiết cài đặt từng module](#6-chi-tiết-cài-đặt-từng-module)
 7. [Độ bền vững & xử lý tình huống bất thường](#7-độ-bền-vững--xử-lý-tình-huống-bất-thường)
 8. [Kiểm thử](#8-kiểm-thử)
-9. [Hướng dẫn biên dịch, chạy & demo](#9-hướng-dẫn-biên-dịch-chạy--demo)
+9. [Biên dịch, chạy & demo](#9-biên-dịch-chạy--demo)
 10. [Hạn chế & hướng phát triển](#10-hạn-chế--hướng-phát-triển)
 
 ---
 
 ## 1. Giới thiệu đề tài
 
-"Phi đội không gian" là trò chơi chiến thuật nhiều người chơi theo mô hình **client – server qua TCP**:
+"Phi đội không gian" là trò chơi chiến thuật nhiều người chơi theo mô hình **client – server**:
 
-- Người chơi đăng ký tài khoản, mỗi tài khoản sở hữu **một phi thuyền** (HP, giáp, pháo, đạn, tên lửa) và một ví **coin**.
-- Người chơi lập **đội tối đa 3 người**; Đội trưởng mời / duyệt / loại thành viên.
-- Coin kiếm được bằng cách mở **rương kho báu** và trả lời đúng câu hỏi; coin dùng để **mua trang bị** và **sửa tàu**.
-- Đội trưởng **thách đấu** đội khác; khi được chấp nhận, hai đội vào **trận đấu**, các phi công bắn nhau bằng 3 loại vũ khí. Đội bị hạ toàn bộ phi thuyền thua; đội thắng được thưởng coin.
+- Mỗi tài khoản sở hữu **một phi thuyền** (HP, giáp, pháo, đạn, tên lửa) và một ví **coin**.
+- Người chơi lập **đội tối đa 3 người**; đội trưởng mời, duyệt, loại thành viên.
+- Coin kiếm được bằng cách mở **rương kho báu** và trả lời đúng câu hỏi về lập trình mạng; dùng để **mua trang bị** và **sửa tàu**.
+- Đội trưởng **thách đấu** đội khác. Hai đội bằng quân số đấu **theo lượt**: bắn, phòng thủ hoặc bỏ qua. Đội mất hết tàu trước thì thua.
+- Kết quả đi vào **lịch sử, thống kê và bảng xếp hạng**; hai đội có thể **đấu lại** ngay.
 
-Mục tiêu kỹ thuật của đồ án:
+Mục tiêu kỹ thuật:
 
-1. Thiết kế **giao thức tầng ứng dụng** dạng dòng văn bản, có mã trạng thái và thông báo đẩy (server → client).
-2. Xây dựng **server đơn tiến trình, đơn luồng phục vụ nhiều client đồng thời** bằng kỹ thuật **I/O multiplexing (`poll()`)**.
-3. Xử lý đúng **khung dòng trên luồng TCP** (dữ liệu phân mảnh, nhiều lệnh dính nhau, dòng quá dài), **mất kết nối đột ngột** và **client chậm / không đọc**.
-4. Lưu trữ bền vững dữ liệu người chơi và đảm bảo **tính nhất quán** khi ghi file lỗi.
+1. Thiết kế **giao thức tầng ứng dụng** rõ ràng, có mã trạng thái và thông báo đẩy.
+2. Dùng đúng chỗ **mỗi mô hình server đã học** trong một sản phẩm thống nhất: `poll()`, `select()`, đa luồng, đa tiến trình, I/O điều khiển bằng tín hiệu, non-blocking, UDP tin cậy. Bảng đối chiếu với HW5 – HW8: [HOMEWORK.md](HOMEWORK.md).
+3. **Server giữ quyền quyết định**: lượt, đồng hồ, sát thương, tiền đều tính ở server; client chỉ hiển thị.
+4. Chịu được **mạng thật**: dữ liệu phân mảnh, client chậm, rút cáp, đổi địa chỉ IP, mất điện giữa lúc ghi file.
 
 ---
 
 ## 2. Phân công & tiến độ
 
-Dự án được chia thành các issue trên GitHub; mỗi thành viên làm trên file `.c` riêng, dùng chung đặc tả [`docs/PROTOCOL.md`](PROTOCOL.md) nên gần như không có xung đột khi gộp nhánh.
+| Issue | Nội dung | Phụ trách | Trạng thái |
+|---|---|---|---|
+| #4 | Tích hợp, client, kiểm thử end-to-end, demo | Cả nhóm (Khánh chủ trì) | ✅ |
+| #5, #6 | Vòng đời đội chơi, tuyển quân, quyền đội trưởng | Thành | ✅ |
+| #7, #8 | Rương & câu hỏi, cửa hàng & sửa tàu | Khải | ✅ |
+| #9, #10 | Thách đấu, vũ khí – giáp – HP, thắng thua | Khánh | ✅ |
+| #12, #13, #14 | Giao diện trận đấu; kinh tế & câu hỏi; responsive & trợ năng | Khải | ✅ |
+| #15 | Tự kết nối lại và khôi phục phiên | Thành | ✅, riêng mục "thử trên nhiều máy thật" xem mục 8.4 |
+| #16, #17 | Băm mật khẩu & giới hạn đăng nhập; phòng chờ & sẵn sàng | Thành | ✅ |
+| #18, #19, #20 | Cân bằng & phòng thủ; thống kê & xếp hạng; lịch sử & đấu lại | Khánh | ✅ |
 
-| Issue | Nội dung | Phụ trách | Nhánh / commit gộp | Trạng thái |
-|---|---|---|---|---|
-| — | Khung dự án: `Makefile`, `common/`, vòng lặp `poll()`, `auth.c` | Thành | `5ed0bc3`, `8c08028` | ✅ |
-| #5 | Vòng đời đội chơi (tạo, liệt kê, xem, rời, giải tán) | Thành | PR #11 (`358d93f`) | ✅ Đóng |
-| #6 | Tuyển quân & quyền Đội trưởng (mời, xin vào, duyệt, kick) | Thành | PR #11 (`358d93f`) | ✅ Đóng |
-| #7 | Rương kho báu & ngân hàng câu hỏi | Khải | `2e5b443` | ✅ Đóng |
-| #8 | Cửa hàng trang bị & sửa chữa tàu | Khải | `2e5b443` | ✅ Đóng |
-| #9 | Thách đấu đội & quản lý trận đấu | Khánh | `feat/battle` (`b7f5643`) | ✅ Đóng |
-| #10 | Cơ chế vũ khí – giáp – HP & phân định thắng thua | Khánh | `feat/battle` (`b7f5643`) | ✅ Đóng |
-| #4 | Tích hợp, gia cố, client hoàn chỉnh, kiểm thử end-to-end, demo | Cả nhóm (Khánh chủ trì) | `feat/integration` (`305e1d1`) | ✅ Đóng |
-| — | Chốt luật chơi (thưởng thắng, đầu hàng, chống đổi câu hỏi) & báo cáo | Khánh | `feat/final-rules-report` | ✅ |
+Chi tiết từng việc: [TASK_SPLIT.md](TASK_SPLIT.md).
 
-Quy mô mã nguồn (dòng, gồm chú thích):
-
-| Thành phần | File | Số dòng |
-|---|---|---|
-| Server – vòng lặp mạng & điều phối lệnh | `src/server/main.c` | ~450 |
-| Server – xác thực & lưu trữ | `src/server/auth.c` | ~210 |
-| Server – đội chơi | `src/server/team.c` | ~790 |
-| Server – rương & cửa hàng | `src/server/chest.c`, `shop.c` | ~300 |
-| Server – thách đấu & chiến đấu | `src/server/battle.c` | ~780 |
-| Client CLI | `src/client/main.c` | ~560 |
-| Dùng chung | `common/compat.h`, `protocol.h`, `models.h` | ~250 |
-| Kiểm thử tự động | `tests/*.py` | ~1 400 |
+**Quy mô mã nguồn** (đếm cả dòng trống và chú thích): khoảng 12.600 dòng C, gồm server game 5.200, năm dịch vụ 2.800, phần dùng chung 1.800 và client 2.800; 2.200 dòng JavaScript, HTML, CSS cho giao diện và cổng web; 10.300 dòng kiểm thử.
 
 ---
 
@@ -83,364 +72,316 @@ Quy mô mã nguồn (dòng, gồm chú thích):
 
 ```mermaid
 flowchart LR
-    subgraph Clients["Client CLI (nhiều tiến trình)"]
-        C1["client #1<br/>menu 0–23"]
-        C2["client #2"]
-        C3["client #N"]
+    subgraph Clients
+        CLI["Client dòng lệnh<br/>src/client"]
+        WEB["Trình duyệt"]
+        GW["play.mjs<br/>cổng nối web"]
+        NC["nc hoặc client bài tập"]
     end
-    subgraph Server["Server (1 tiến trình, 1 luồng)"]
-        L["main.c<br/>vòng lặp poll()<br/>tách dòng & điều phối lệnh"]
-        A["auth.c<br/>REGISTER/LOGIN/STATUS<br/>lưu accounts.txt"]
-        T["team.c<br/>đội chơi, quyền Đội trưởng"]
-        CH["chest.c<br/>rương & câu hỏi"]
-        S["shop.c<br/>mua trang bị, sửa tàu"]
-        B["battle.c<br/>thách đấu, trận đấu, ATTACK"]
-        G[("GameServer<br/>trạng thái trong RAM")]
+    subgraph Host["Máy chủ: ./server 5500"]
+        GAME["SERVER GAME · TCP 5500<br/>poll(), non-blocking<br/>4 luồng băm mật khẩu"]
+        PORTAL["PORTAL · TCP 5501<br/>fork() mỗi khách"]
+        OBS["OBSERVER · TCP 5502<br/>select()"]
+        VAULT["VAULT · TCP 5503<br/>đa luồng hoặc poll()"]
+        BEACON["BEACON · UDP 5504<br/>SIGIO"]
+        ARCHIVE["ARCHIVE · UDP 5505<br/>truyền tệp tin cậy"]
+        DATA[("data/<br/>accounts, history,<br/>battles, shared")]
     end
-    F1[("data/accounts.txt")]
-    F2[("data/questions.txt")]
-
-    C1 <-- "TCP, dòng văn bản" --> L
-    C2 <-- TCP --> L
-    C3 <-- TCP --> L
-    L --> A & T & CH & S & B
-    A & T & CH & S & B <--> G
-    A -- "ghi nguyên tử (tmp + rename)" --> F1
-    CH -- "nạp khi khởi động" --> F2
+    CLI <--> GAME
+    WEB <-- "HTTP, SSE" --> GW <-- TCP --> GAME
+    CLI & NC <--> PORTAL & OBS & VAULT & BEACON & ARCHIVE
+    PORTAL & OBS & BEACON & ARCHIVE -- "TCP qua 127.0.0.1" --> GAME
+    GAME <--> DATA
+    ARCHIVE -- "chỉ battles/, shared/" --> DATA
 ```
 
-- **Server** là một tiến trình duy nhất, một luồng duy nhất. Toàn bộ trạng thái nằm trong một biến toàn cục `GameServer`, nên **không cần khóa (mutex)** và không có điều kiện tranh chấp giữa các luồng.
-- **Không cấp phát động**: mọi bảng (người dùng, đội, trận, phiên kết nối, câu hỏi) là mảng tĩnh với giới hạn trong `common/protocol.h`. Vì vậy server không thể rò rỉ bộ nhớ hay phân mảnh heap khi chạy lâu.
-- **Client** là chương trình dòng lệnh theo menu, chuyển lựa chọn thành lệnh giao thức, hiển thị phản hồi và thông báo đẩy.
-- **Đa nền tảng**: `common/compat.h` gom khác biệt Winsock/POSIX (`WSAPoll` ↔ `poll`, `closesocket` ↔ `close`, non-blocking, keepalive…), nên cùng một mã nguồn biên dịch được trên cả Linux và Windows.
+- **Server game** là tiến trình duy nhất đọc, ghi tài khoản và lịch sử, và là nơi duy nhất phán quyết mật khẩu. Nhờ vậy không cần khóa tệp hay bộ nhớ dùng chung giữa các tiến trình.
+- **Năm dịch vụ** mỗi cái là một tiến trình con (trên Windows là một luồng). Khi cần dữ liệu, chúng hỏi server game qua TCP như một client bình thường. Một dịch vụ hỏng không làm hỏng trận đấu, nhưng chỉ chạy lại khi khởi động lại server; server tắt thì các dịch vụ tắt theo, kể cả khi bị `kill -9`.
+- **Không cấp phát động trong server game**: mọi bảng là mảng tĩnh có giới hạn trong [common/protocol.h](../common/protocol.h), nên không thể rò rỉ bộ nhớ khi chạy lâu.
 
-### 3.2. Vòng lặp sự kiện `poll()`
+### 3.2. Vòng lặp sự kiện của server game
 
 ```mermaid
 flowchart TD
-    P["poll(fds, 1 + số client, -1)"] --> R["Cấp lại ngân sách chờ gửi<br/>send_wait_ms = 0 cho mọi client"]
-    R --> ACC{"fds[0] có POLLIN?"}
-    ACC -- có --> AC["accept() lặp tới khi hết<br/>non-blocking + TCP keepalive<br/>gửi '220 WELCOME'"]
-    ACC -- không --> RD
-    AC --> RD["Với mỗi client có sự kiện:<br/>POLLIN → recv + tách dòng + dispatch<br/>POLLERR/POLLHUP → đánh dấu closing"]
-    RD --> SW["Quét & ngắt các phiên closing<br/>(drop_client: báo module Đội & Trận,<br/>thu gọn mảng) – lặp tới khi hết"]
-    SW --> P
+    T["Tính thời gian chờ: tới hạn lượt chơi,<br/>hạn giữ chỗ gần nhất, tối đa 1 giây"] --> P["poll(): socket nghe, socket đánh thức<br/>của các luồng băm, mọi client"]
+    P --> B["Việc tới hạn: hết lượt, hết hạn giữ chỗ,<br/>hết hạn lời mời"]
+    B --> W["Nhận kết quả băm mật khẩu"]
+    W --> R["Mỗi client có sự kiện: writev() phần còn nợ,<br/>readv() vào vòng đệm, tách dòng, thực hiện lệnh"]
+    R --> A["accept() tới khi hết"]
+    A --> F["writev() một lần cho mỗi client"]
+    F --> D["Ngắt các phiên đã đánh dấu closing"]
+    D --> T
 ```
 
-Các điểm then chốt:
+- Vòng lặp **không bao giờ chờ một client nào**: socket non-blocking, dữ liệu chưa gửi hết nằm trong vòng đệm 64 KB của riêng client đó.
+- `poll()` ngủ đúng tới mốc thời gian gần nhất nên lượt chơi kết thúc đúng hạn mà server không quay vòng vô ích.
+- Khi lỗi, phiên chỉ bị **đánh dấu** `closing`; việc ngắt thật được làm ở cuối vòng, vì ngắt một người có thể gửi thông báo và làm phiên khác bị đánh dấu theo.
 
-- **Không ngắt kết nối giữa lúc đang duyệt mảng**: khi phát hiện lỗi, phiên chỉ được đánh dấu `closing`; sau vòng duyệt mới thực sự đóng socket và thu gọn mảng `clients[]`/`fds[]`. Việc ngắt một phiên có thể gửi thông báo khiến phiên khác bị đánh dấu (client không đọc dữ liệu), nên bước quét được lặp tới khi không còn phiên nào cần ngắt.
-- **Socket non-blocking** cho cả socket lắng nghe và socket client.
+### 3.3. Luồng băm mật khẩu
 
-### 3.3. Mô hình dữ liệu
+PBKDF2 với 600.000 vòng mất khoảng 0,4 giây mỗi lần. Nếu tính ngay trong vòng `poll()`, mỗi lần có người đăng nhập là cả game đứng hình. Vì vậy vòng lặp chính chỉ xếp việc vào hàng đợi (mutex + semaphore), bốn luồng phụ tính, rồi đánh thức `poll()` bằng một byte gửi qua một cặp socket. Luồng phụ nhận bản sao dữ liệu và không chạm vào trạng thái game, nên trạng thái game vẫn chỉ có một luồng sở hữu.
 
-| Cấu trúc | Nội dung chính | Lưu bền? |
+### 3.4. Mô hình dữ liệu
+
+| Cấu trúc ([models.h](../common/models.h)) | Nội dung chính | Lưu bền |
 |---|---|---|
-| `Ship` | `hp`, `armor`, `cannon30_cnt`, `ammo30`, `laser_cnt`, `laser_charges`, `missiles`, `armor_layers` | ✅ |
-| `User` | `username`, `password`, `coins`, `Ship ship`, `team_id` | ✅ (trừ `team_id`) |
-| `Team` | tên, Đội trưởng, tối đa 3 thành viên, danh sách lời mời / xin vào, `pending_challenger` (1 lời thách đấu chờ duyệt), `match_id` | ❌ (RAM) |
-| `Match` | `active`, `team_a_id` (đội thách đấu), `team_b_id` (đội chấp nhận) | ❌ (RAM) |
-| `ClientSession` | socket, IP/cổng, `user_idx`, `active_question_idx`, bộ đệm nhận 2048 byte, cờ `discarding`, `closing`, `send_wait_ms` | ❌ |
-| `GameServer` | các mảng trên + bộ đếm | — |
+| `User`, `Ship` | mật khẩu đã băm, coin, trang bị, trạng thái khóa, vé phiên | trừ vé phiên và đội |
+| `Team` | đội trưởng, tối đa 3 thành viên, lời mời, sẵn sàng, đối thủ gần nhất | không |
+| `Match` | hai đội, lượt hiện tại và hạn chót, khiên, sát thương từng người, vòng 512 sự kiện | kết quả và báo cáo |
+| `MatchRecord` ([records.h](../src/server/records.h)) | một trận đã kết thúc | `history.txt` |
+| `ClientSession` | socket, vòng đệm vào / ra, lần cuối nghe thấy, cờ `closing`, `eof`, `busy` | không |
 
-Định dạng `data/accounts.txt` (mỗi dòng một tài khoản):
-
-```
-username password coins hp armor cannon30_cnt ammo30 laser_cnt laser_charges missiles armor_layers
-pilot1   123456   500   1000 0   1            50     0         0             0        0
-```
-
-Giới hạn hệ thống: 128 kết nối đồng thời, 256 tài khoản, 64 đội, 32 trận đồng thời, 128 câu hỏi; dòng lệnh tối đa 2046 byte, dòng phản hồi tối đa 8192 byte.
+Giới hạn: 128 kết nối, 256 tài khoản, 64 đội, 32 trận đồng thời, 128 câu hỏi.
 
 ---
 
 ## 4. Giao thức tầng ứng dụng
 
-Đặc tả đầy đủ: [`docs/PROTOCOL.md`](PROTOCOL.md). Tóm tắt:
-
-### 4.1. Khung thông điệp
-
-- Mỗi lệnh / phản hồi là **một dòng văn bản ASCII kết thúc bằng `\n`** (chấp nhận `\r\n`). Tham số cách nhau bằng khoảng trắng; các trường của phản hồi dài cách nhau bằng ` | `.
-- Mỗi phản hồi bắt đầu bằng **mã trạng thái 3 chữ số**:
-
-| Mã | Ý nghĩa | Mã | Ý nghĩa |
-|---|---|---|---|
-| `200` | Thành công | `400` | Sai cú pháp / tham số |
-| `201` | Tạo mới thành công | `401` | Chưa đăng nhập / sai mật khẩu |
-| `210` | **Thông báo đẩy** (server chủ động gửi) | `403` | Không đủ quyền / thiếu tài nguyên |
-| `220` | Chào khi kết nối | `404` | Không tìm thấy |
-| `221` | Tạm biệt khi `QUIT` | `409` | Xung đột trạng thái |
-|  |  | `500` | Lỗi server (ghi file thất bại) |
-
-- Mỗi lệnh nhận **đúng một** dòng phản hồi (khác `210`). Dòng `210` có thể đến bất kỳ lúc nào, xen giữa; client phân biệt bằng tiền tố `210 `.
-
-### 4.2. Danh sách lệnh
+Đặc tả đầy đủ: [PROTOCOL.md](PROTOCOL.md). Tóm tắt: mỗi lệnh một dòng, mỗi lệnh đúng một dòng phản hồi có mã ba chữ số, thông báo đẩy có mã `210` và có thể chen vào bất cứ lúc nào.
 
 | Nhóm | Lệnh |
 |---|---|
-| Tài khoản | `REGISTER u p`, `LOGIN u p`, `LOGOUT`, `STATUS`, `QUIT` |
-| Đội chơi | `TEAM_CREATE`, `TEAM_LIST`, `TEAM_INFO`, `TEAM_INVITE`, `TEAM_ACCEPT_INVITE`, `TEAM_REQUEST`, `TEAM_APPROVE`, `TEAM_KICK`, `TEAM_LEAVE` |
-| Rương | `CHEST_OPEN <BRONZE\|SILVER\|GOLD>` → `200 QUESTION\|tier\|reward\|câu hỏi`; `CHEST_ANSWER <đáp án>` |
-| Cửa hàng | `SHOP_BUY <AMMO30\|LASER\|POWER\|MISSILE\|ARMOR_BASIC\|ARMOR_REINFORCED>`, `SHIP_REPAIR <hp>` |
-| Chiến đấu | `CHALLENGE_SEND`, `CHALLENGE_ACCEPT`, `CHALLENGE_DECLINE`, `BATTLE_STATUS`, `ATTACK <user> <CANNON30\|LASER\|MISSILE>`, `BATTLE_SURRENDER` |
+| Tài khoản, phiên | `REGISTER`, `LOGIN`, `LOGOUT`, `STATUS`, `SESSION`, `RESUME`, `PING`, `QUIT` |
+| Đội | `TEAM_CREATE`, `TEAM_LIST`, `TEAM_INFO`, `TEAM_INVITE`, `TEAM_ACCEPT_INVITE`, `TEAM_REQUEST`, `TEAM_APPROVE`, `TEAM_KICK`, `TEAM_LEAVE`, `TEAM_READY` |
+| Rương, cửa hàng | `CHEST_OPEN`, `CHEST_ANSWER`, `SHOP_LIST`, `SHOP_BUY`, `SHIP_REPAIR` |
+| Trận đấu | `CHALLENGE_SEND`, `CHALLENGE_ACCEPT`, `CHALLENGE_DECLINE`, `REMATCH`, `ATTACK`, `FIRE`, `DEFEND`, `BATTLE_PASS`, `BATTLE_SURRENDER`, `BATTLE_STATUS`, `BATTLE_LOG` |
+| Thống kê, xem | `STATS`, `LEADERBOARD`, `HISTORY`, `WATCH` |
+| Dịch vụ | `SERVICES`, `TICKET`, `AUTH`, `TICKET_CHECK`, `DECODE` |
 
-### 4.3. Luồng thách đấu – chiến đấu
+### 4.1. Một lượt chơi
 
 ```mermaid
 sequenceDiagram
     autonumber
-    participant LA as Đội trưởng A
+    participant A as ann (đội Red)
     participant S as Server
-    participant LB as Đội trưởng B
-    participant MB as Thành viên B
+    participant B as bob (đội Blue)
 
-    LA->>S: CHALLENGE_SEND Bravo
-    S-->>LA: 200 Da gui loi moi thach dau...
-    S--)LB: 210 CHALLENGE | Doi 'Alpha' ... thach dau doi 'Bravo'!
-    S--)MB: 210 CHALLENGE | ...
-    LB->>S: CHALLENGE_ACCEPT Alpha
-    S-->>LB: 200 Da chap nhan thach dau! Tran #0 ...
-    S--)LA: 210 BATTLE_START | Tran #0: Doi 'Alpha' vs Doi 'Bravo'
-    S--)MB: 210 BATTLE_START | ...
-    loop Đến khi một đội bị hạ toàn bộ / bỏ cuộc / đầu hàng
-        LA->>S: ATTACK pilot4 MISSILE
-        S-->>LA: 200 ATTACK | ... giap hap thu a, HP -h -> HP x/1000 ...
-        S--)LB: 210 BATTLE_HIT | Tran #0: 'pilot1' ban 'pilot4' ...
-        S--)MB: 210 BATTLE_HIT | ...
-    end
-    S-->>LA: 200 ATTACK | ... TRAN DAU KET THUC: Doi ban CHIEN THANG! Thuong +1000 coin
-    S--)LA: 210 BATTLE_END | ... Doi 'Alpha' CHIEN THANG! ... +1000 coin.
-    S--)LB: 210 BATTLE_END | ...
-    S--)MB: 210 BATTLE_END | ...
+    S--)A: 210 BATTLE_TURN 1 Red ann 12000
+    S--)B: 210 BATTLE_TURN 1 Red ann 12000
+    A->>S: ATTACK bob LASER 1
+    Note over S: đúng người, đúng lượt, còn đạn?<br/>khiên → giáp → HP, lưu xuống đĩa
+    S-->>A: 200 ATTACK | Ban ban 'bob' bang LASER ...
+    S--)B: 210 BATTLE_HIT | Tran #1: 'ann' ban 'bob' ...
+    S--)A: 210 BATTLE_TURN 2 Blue bob 12000
+    S--)B: 210 BATTLE_TURN 2 Blue bob 12000
+    A->>S: ATTACK bob LASER 1
+    S-->>A: 409 Chua toi luot cua ban.
 ```
 
-### 4.4. Vòng đời trận đấu
+### 4.2. Vòng đời trận đấu
 
 ```mermaid
 stateDiagram-v2
-    [*] --> RanhRoi: tạo đội
-    RanhRoi --> ChoDuyet: CHALLENGE_SEND (đội kia nhận lời mời)
-    ChoDuyet --> RanhRoi: CHALLENGE_DECLINE / đội gửi giải tán / đội gửi vào trận khác
-    ChoDuyet --> TrongTran: CHALLENGE_ACCEPT (cả 2 còn tàu sống, đội gửi còn người online)
-    TrongTran --> RanhRoi: hạ toàn bộ tàu đối phương (thưởng +1000/người)
-    TrongTran --> RanhRoi: cả đội rời mạng → bỏ cuộc
-    TrongTran --> RanhRoi: BATTLE_SURRENDER (đầu hàng)
-    TrongTran --> RanhRoi: cả 2 đội đều rời mạng → hủy trận
+    [*] --> Ranh: TEAM_CREATE
+    Ranh --> ChoDuyet: CHALLENGE_SEND hoặc REMATCH
+    ChoDuyet --> Ranh: từ chối, hết hạn 60 giây, đội giải tán
+    ChoDuyet --> TrongTran: CHALLENGE_ACCEPT (bằng quân số, mọi người trực tuyến, sẵn sàng, còn HP)
+    TrongTran --> Ranh: VICTORY, hạ toàn bộ tàu
+    TrongTran --> Ranh: SURRENDER, đội trưởng đầu hàng
+    TrongTran --> Ranh: FORFEIT, cả đội vắng quá 30 giây
+    TrongTran --> Ranh: CANCELLED, cả hai đội cùng vắng
 ```
 
-Trong trạng thái **Trong trận**, đội bị khóa: không được rời đội, kick, mời, duyệt thành viên, không gửi/nhận thách đấu khác, không sửa tàu, không lắp giáp.
+Trong trận, đội bị khóa: không đổi thành viên, không sửa tàu, không lắp giáp, không nhận lời thách đấu khác.
 
 ---
 
-## 5. Luật chơi (bản chốt) và lý do thiết kế
+## 5. Luật chơi và lý do thiết kế
 
-Đề tài cho trước các thông số cơ bản (HP 1000, giá vật phẩm, sát thương, giới hạn slot). Nhóm chốt thêm các luật còn bỏ ngỏ sao cho trò chơi **công bằng, không bị kẹt, khó gian lận** và **vòng kinh tế khép kín**.
-
-### 5.1. Thông số gốc
-
-| Hạng mục | Giá trị |
-|---|---|
-| Phi thuyền khởi đầu | HP 1000/1000, Armor 0, 1 pháo 30mm + 50 viên |
-| Giới hạn | ≤ 4 khẩu pháo (30mm + laze), ≤ 4 tên lửa, ≤ 2 lớp giáp |
-| Sát thương | `CANNON30` = 10, `LASER` = 100, `MISSILE` = 800 |
-| Cửa hàng | Đạn 30mm 100c/50 viên · Pháo laze 1000c · Nguồn laze 100c/10 lần bắn · Tên lửa 2000c · Giáp cơ bản 1000c (+500) · Giáp tăng cường 2000c (+1500) · Sửa tàu 1c/HP |
-| Rương | Đồng +100c · Bạc +500c · Vàng +2000c |
-
-### 5.2. Các luật nhóm chốt
+Các con số (giá, sát thương, thưởng) và cách chọn chúng bằng mô phỏng: [BALANCE.md](BALANCE.md).
 
 | # | Luật | Lý do |
 |---|---|---|
-| L1 | **Giáp tiêu hao 1:1**: mỗi điểm Armor chặn 1 điểm sát thương và mất đi; phần dư trừ HP (không âm). Khi Armor về 0, số lớp giáp reset để mua lại. | Giáp là "HP mua bằng coin" có giá trị rõ ràng: 1000c → 500 Armor (2 coin/điểm) đắt hơn sửa tàu (1 coin/HP) nhưng **dùng được trong trận**, tạo lựa chọn chiến thuật. Reset lớp giáp để giáp không bị "khóa slot" vĩnh viễn. |
-| L2 | Tàu **HP = 0 bị hạ**: không bắn được, không bị nhắm bắn. | Tránh bắn lãng phí vào tàu đã chết; trạng thái rõ ràng để xác định thắng thua. |
-| L3 | **Cấm sửa tàu & lắp giáp trong trận**; vẫn được mua đạn, pháo, nguồn laze, tên lửa. | Nếu cho hồi máu, đội giàu có thể "bất tử" và trận không bao giờ kết thúc; trạng thái "đã bị hạ" mất ý nghĩa. Cho tiếp tế vũ khí để đội hết đạn không bị kẹt. |
-| L4 | Được **mở rương trong trận**. | Nguồn coin để tiếp tế đạn; thưởng cho người chơi trả lời giỏi, tăng nhịp độ. |
-| L5 | **Một câu hỏi mở tại một thời điểm**: phải `CHEST_ANSWER` trước khi mở rương khác (`409`). Trả lời sai mất rương. | Chống "đổi câu hỏi" liên tục để chọn câu dễ; mỗi rương là một lần thử. |
-| L6 | **Thưởng chiến thắng +1000 coin cho mỗi thành viên** đội thắng khi **hạ toàn bộ** tàu đối phương. | Tạo động lực thách đấu và khép kín vòng kinh tế *rương → trang bị → chiến đấu → thưởng → trang bị*. 1000c bù được khoảng một lần sửa tàu đầy, nên thắng là có lời nhưng thua vẫn có thể gỡ lại. Thưởng cho cả đội (kể cả tàu đã bị hạ) để khuyến khích chơi đồng đội. |
-| L7 | **Thắng do đối phương bỏ cuộc / đầu hàng không có thưởng.** | Chống "cày coin" bằng đội ảo: nếu đầu hàng cũng được thưởng, một người dùng 2 tài khoản có thể thách đấu rồi đầu hàng liên tục để in tiền. Với L7, muốn nhận thưởng phải thực sự bắn hạ đối phương (tốn đạn), còn bên bị hạ phải sửa tàu (≈1000c) mới đấu tiếp được, nên tổng tài sản của hai tài khoản thông đồng **giảm** sau mỗi vòng. |
-| L8 | **Đầu hàng (`BATTLE_SURRENDER`)**, chỉ Đội trưởng. | Lối thoát khi trận vô vọng hoặc **cả hai đội cùng hết đạn và hết coin** (nếu không, trận bị kẹt vĩnh viễn). Chỉ Đội trưởng để một thành viên không thể tự ý làm cả đội thua. |
-| L9 | **Bỏ cuộc khi cả đội rời mạng**; nếu cả 2 đội đều rời mạng thì hủy trận. | Không để trận "treo" khiến đội còn lại bị khóa mãi. Một vài thành viên rời mạng thì trận vẫn tiếp tục (tàu offline vẫn có thể bị bắn), tránh lạm dụng việc ngắt mạng để né đòn. |
-| L10 | **Chuyển quyền Đội trưởng** cho thành viên đang online khi Đội trưởng rời đội / rời mạng; người đăng nhập lại sẽ nhận quyền nếu Đội trưởng đang offline. | Đội không bị "tê liệt" (không ai có quyền thách đấu, đầu hàng) chỉ vì Đội trưởng mất mạng. |
-| L11 | Mỗi đội chỉ có **1 lời thách đấu chờ duyệt**; lời mời tự hủy khi đội gửi vào trận khác hoặc giải tán (kể cả khi có đội mới trùng tên). | Đơn giản, dễ hiểu; tránh "chiếm" lời mời của đội đã giải tán bằng cách tạo đội trùng tên. |
-| L12 | Thách đấu yêu cầu **cả hai đội còn ít nhất 1 tàu HP > 0** và đội gửi còn **ít nhất 1 người online** lúc chấp nhận. | Không bắt đầu trận đã có kết quả sẵn hoặc trận với đội vắng mặt. |
+| L1 | **Khiên → giáp → HP**, giáp tiêu hao 1:1. Giáp về 0 thì ô giáp được giải phóng để mua lại | Giáp là "HP mua bằng coin", có giá trị rõ ràng và dùng được trong trận kế tiếp |
+| L2 | Tàu HP = 0 không hành động, không bị nhắm bắn | Trạng thái thắng thua rõ ràng, không bắn phí |
+| L3 | Trong trận không sửa tàu, không lắp giáp; vẫn mua được đạn và vũ khí | Hồi máu giữa trận thì trận không bao giờ kết thúc; tiếp tế đạn thì tránh được bế tắc |
+| L4 | **Mỗi lượt một hành động, 12 giây, server giữ đồng hồ.** Lệnh kèm số lượt | Không ai được lợi vì bấm nhanh hay mạng nhanh; lệnh tới trễ không bị tính nhầm sang lượt sau |
+| L5 | **Đội đi trước do server chọn ngẫu nhiên**, đấu lại thì đổi bên (trừ khi trận vừa rồi chưa có phát bắn nào trúng) | Mô phỏng cho thấy đi trước thắng 60 – 73 % khi hai bên mua đồ ngẫu nhiên; mọi cách "đền bù" thử qua đều làm lệch ở chế độ khác |
+| L6 | **`DEFEND`**: khiên 400 điểm tới lượt kế tiếp của mình, không hai lượt liên tiếp | Có thêm lựa chọn chiến thuật mà không cho phép câu giờ vô hạn |
+| L7 | Một câu hỏi mở tại một thời điểm; mỗi loại rương hỏi hết câu rồi mới lặp | Biết đáp án của vài câu không đủ: phải trả lời được cả 14 câu của mức đó |
+| L8 | **Thưởng theo sát thương**: mỗi người thắng được (giáp + HP cả đội đã lấy đi ÷ số người) coin, tối đa 1000 | Khép kín vòng kinh tế: rương → trang bị → trận đấu → thưởng. Hạ hết một đội đầy HP luôn được đủ 1000 |
+| L9 | Đối phương **đầu hàng hoặc bỏ cuộc cũng trả theo cách đó** | Không thưởng gì thì đối thủ có thể "bùng" tiền thưởng bằng cách đầu hàng trước phát bắn cuối; thưởng cố định thì hai tài khoản tự đầu hàng nhau, hoặc bắn con tàu chỉ còn 1 HP, để in tiền. Theo sát thương thì tiền sửa tàu của bên thua không bao giờ ít hơn tiền thưởng |
+| L10 | Phi công mất mạng được **giữ chỗ 30 giây**, lượt của họ vẫn chạy đủ 12 giây; đồng đội **không đi thay** | Rớt mạng vài giây không biến thành loạt đạn miễn phí cho đối phương, và đối phương cũng không bị treo. Nếu được đi thay, phi công yếu chỉ cần cố tình rớt mạng để người mạnh nhất bắn mọi lượt của đội |
+| L11 | **Cả đội** vắng quá 30 giây thì bị xử thua; cả hai đội vắng thì hủy trận. Chỉ một người vắng thì trận đi tiếp, người đó đăng nhập lại là vào được trận | Không để trận treo mãi, cũng không phạt cả đội vì một người rớt mạng |
+| L12 | Đội trưởng rời đội, hoặc mất mạng quá 30 giây, thì quyền chuyển cho người đang trực tuyến | Đội không bị tê liệt; rớt mạng vài giây không mất quyền |
+| L13 | Bắt đầu trận cần mọi người trực tuyến, **đã sẵn sàng**, còn HP, và hai đội bằng quân số; `REMATCH` đi qua đúng các kiểm tra này | Không ai bị kéo vào trận ngoài ý muốn; đấu lại không phải đường tắt |
+| L14 | Trận chưa có phát bắn nào trúng, hoặc bị hủy, không tính vào thống kê | Chống tạo thành tích ảo bằng cách thách đấu rồi đầu hàng liên tục |
 
-### 5.3. Ví dụ tính sát thương
+**Ví dụ tính sát thương.** Tàu có HP 1000, giáp 500, vừa bật khiên 400:
 
-Tàu `b1` có HP 1000, Armor 500:
-
-| Phát | Vũ khí | Dam | Giáp hấp thụ | HP mất | Sau phát bắn |
-|---|---|---|---|---|---|
-| 1 | `CANNON30` | 10 | 10 | 0 | HP 1000, Armor 490 |
-| 2 | `MISSILE` | 800 | 490 | 310 | HP 690, Armor 0 (lớp giáp reset) |
-| 3 | `MISSILE` | 800 | 0 | 690 | HP 0 → **ĐÃ BỊ HẠ** (HP không âm) |
-
-(Đây đúng là chuỗi được kiểm chứng trong `tests/test_battle.py`, bước 9–12.)
+| Phát | Vũ khí | Sát thương | Khiên đỡ | Giáp mất | HP mất | Còn lại |
+|---|---|---|---|---|---|---|
+| 1 | Tên lửa | 950 | 400 | 500 | 50 | HP 950, giáp 0 |
+| 2 | Laser | 400 | 0 | 0 | 400 | HP 550 |
+| 3 | Tên lửa | 950 | 0 | 0 | 550 | HP 0, bị hạ |
 
 ---
 
 ## 6. Chi tiết cài đặt từng module
 
-### 6.1. `main.c` – mạng & điều phối
+### 6.1. Mạng: `net.c`, `main.c`
 
-- **Tách dòng trên luồng TCP** (`handle_client_read`): dữ liệu nhận được nối vào `recv_buf` (2048 byte) của phiên, sau đó tìm `\n` bằng `memchr` và xử lý **từng dòng hoàn chỉnh**. Nhờ vậy:
-  - lệnh bị chia thành nhiều gói TCP vẫn được ghép đúng;
-  - nhiều lệnh đến trong cùng một gói (pipelining) được xử lý lần lượt, mỗi lệnh một phản hồi.
-- **Dòng quá dài**: nếu bộ đệm đầy mà chưa gặp `\n`, server trả `400 Dong lenh qua dai!` **một lần** và chuyển sang chế độ `discarding`, bỏ toàn bộ phần còn lại cho đến `\n`. Nhờ vậy phần đuôi của dòng dài không bị hiểu nhầm thành một lệnh mới (lỗi kinh điển "command injection by truncation").
-- **Byte `NUL`** trong dòng → `400`, tránh việc hàm chuỗi C cắt ngắn lệnh một cách âm thầm.
-- **Điều phối**: `sscanf("%31s %63s %63s")` tách tên lệnh và tối đa 2 tham số, sau đó so sánh không phân biệt hoa/thường và gọi hàm `cmd_*` của module tương ứng. Riêng `CHEST_ANSWER` lấy toàn bộ phần sau lệnh (đáp án có thể chứa khoảng trắng).
-- **Gửi có giới hạn thời gian** (`send_to_client`): socket non-blocking; nếu bộ đệm gửi của kernel đầy, server chờ `POLLOUT` nhưng **tổng thời gian chờ cho một client trong một vòng `poll()` không quá 500 ms**. Quá ngân sách → phiên bị đánh dấu `closing` và ngắt. Vì vậy một client cố tình không đọc không thể làm treo server hay làm chậm người chơi khác quá 500 ms mỗi vòng.
-- **TCP keepalive** (30 s nhàn rỗi, thăm dò mỗi 5 s) để phát hiện kết nối "chết" khi mất mạng mà không có gói FIN/RST.
-- **`drop_client`**: đóng socket, gỡ đăng nhập, gọi `team_on_player_offline` (chuyển quyền Đội trưởng) và `battle_on_player_offline` (xử bỏ cuộc nếu cả đội đã rời mạng), rồi thu gọn mảng.
+- **Vòng đệm nhận 4 KB** được `readv()` làm đầy cả hai đoạn trong một lần gọi. Dòng được tách bằng `memchr`, nên lệnh bị chia nhỏ hay dính nhau đều xử lý đúng. Dòng quá dài hoặc có byte `NUL` bị bỏ trọn và nhận `400`, phần đuôi không bao giờ bị hiểu nhầm thành lệnh mới.
+- **Vòng đệm gửi 64 KB**: mọi thông báo sinh ra trong một vòng lặp được gộp lại và gửi bằng một lần `writev()`. Client không đọc 10 giây hoặc làm đầy vòng đệm thì bị ngắt.
+- **Đọc theo nhịp phản hồi**: khi vòng đệm gửi của một client gần đầy, server tạm ngừng thực hiện lệnh của client đó, nên không ai dùng một loạt lệnh để chiếm bộ nhớ.
+- **Phát hiện đường truyền chết**: `PING` của client, `TCP_USER_TIMEOUT` cho dữ liệu đã gửi mà không được xác nhận, và keepalive khi hai bên im lặng.
+- **Bảng kết nối đầy** (128) thì ngắt kết nối chưa đăng nhập lâu nhất, để kết nối bỏ không của người lạ không chặn phi công vừa rớt mạng quay lại.
+- **Tắt có trật tự**: Ctrl+C hoặc `SIGTERM` đóng socket, dừng các dịch vụ, ghi nốt lịch sử.
 
-### 6.2. `auth.c` – tài khoản & lưu trữ
+### 6.2. Tài khoản và phiên: `auth.c`, `credentials.c`, `workers.c`
 
-- `REGISTER` kiểm tra username `[A-Za-z0-9_.-]{1,31}` và mật khẩu in được, không khoảng trắng, 1–31 ký tự. Nếu cho phép khoảng trắng hay ký tự điều khiển, file `accounts.txt` (phân cách bằng khoảng trắng) sẽ bị hỏng định dạng.
-- `LOGIN` từ chối đăng nhập khi phiên đã đăng nhập, hoặc khi tài khoản đang hoạt động ở phiên khác (`409`).
-- **Ghi file nguyên tử**: `auth_save_accounts` ghi toàn bộ vào `accounts.txt.tmp` rồi `rename` đè file cũ, nên file không bao giờ ở trạng thái ghi dở. Mọi lệnh thay đổi dữ liệu (`CHEST_ANSWER`, `SHOP_BUY`, `SHIP_REPAIR`, `ATTACK`) **áp thay đổi → lưu → nếu lưu lỗi thì hoàn tác trong RAM và trả `500`**, nên RAM và file luôn khớp nhau.
+- Mật khẩu: PBKDF2-HMAC-SHA256, 600.000 vòng, salt 16 byte. Tệp cũ có mật khẩu dạng chữ thường được băm lại khi khởi động (song song trên các luồng), giữ nguyên chỉ số tàu.
+- Sai quá 3 lần liên tiếp thì `Status = 0` trong 60 giây. Mỗi tài khoản chỉ được kiểm tra một mật khẩu tại một thời điểm nên gửi song song hàng trăm lần đoán cũng không vượt được giới hạn. Người đoán ngắt kết nối thì việc băm đang xếp hàng của họ bị hủy (riêng ở PORTAL, tiến trình con chờ xong câu trả lời rồi mới thấy khách đã đi).
+- Vé phiên là 24 byte ngẫu nhiên, đổi mới sau mỗi lần dùng, chỉ nằm trong bộ nhớ.
+- Lưu tệp nguyên tử: ghi tệp tạm, ép xuống đĩa rồi mới đổi tên (trên Linux chỉ ép khi có kết quả trận đi kèm, vì ext4 tự ghi nội dung trước khi đổi tên). Mọi lệnh thay đổi dữ liệu làm trên bản sao, lưu được mới áp dụng, không lưu được thì trả `500`.
 
-### 6.3. `team.c` – đội chơi
+### 6.3. Đội: `team.c`
 
-- Tạo đội (người tạo là Đội trưởng), giới hạn 3 thành viên, mỗi người thuộc tối đa 1 đội.
-- Hai luồng tuyển quân: **Đội trưởng mời → người chơi chấp nhận** và **người chơi xin vào → Đội trưởng duyệt**. Khi một người vào đội, mọi lời mời / yêu cầu còn treo của người đó ở các đội khác bị dọn sạch.
-- **Chọn người kế nhiệm** (`team_pick_successor`): ưu tiên thành viên đang online. Đội không còn ai thì giải tán; trước khi giải tán, `battle_on_team_disband` hủy các lời thách đấu mà đội này đã gửi.
-- Mọi thay đổi thành viên bị chặn khi đội đang trong trận (`409`).
-- Thông báo `210` cho người được mời, Đội trưởng khi có người xin vào, cả đội khi có người vào / rời / bị kick / đổi Đội trưởng.
+Hai đường tuyển quân (đội trưởng mời, hoặc người chơi xin), phòng chờ có trạng thái sẵn sàng, chọn người kế nhiệm đang trực tuyến, khóa thay đổi khi đang trong trận. Lời mời, đơn xin và thách đấu hết hạn sau 60 giây; hết hạn hay mất hiệu lực sớm hơn thì người đang chờ đều được báo.
 
-### 6.4. `chest.c` – rương kho báu
+### 6.4. Rương và cửa hàng: `chest.c`, `shop.c`
 
-- Nạp ngân hàng câu hỏi từ `data/questions.txt` (định dạng `TIER|câu hỏi|đáp án`, hiện có 25 câu), bỏ qua dòng chú thích / sai định dạng / quá dài.
-- `CHEST_OPEN` chọn ngẫu nhiên một câu cùng cấp, lưu chỉ số vào `active_question_idx` của phiên; **từ chối mở rương mới khi còn câu hỏi chưa trả lời** (L5).
-- `CHEST_ANSWER` so khớp không phân biệt hoa/thường, bỏ khoảng trắng hai đầu; đúng thì cộng coin (chống tràn `INT_MAX`) và lưu file, sai thì mất rương.
+42 câu hỏi về lập trình mạng, mỗi mức 14 câu; mỗi tài khoản được hỏi hết một lượt rồi mới lặp và không bao giờ gặp lại câu vừa rồi. Cửa hàng công bố giá và sức mạnh qua `SHOP_LIST` để mọi giao diện hiển thị đúng con số server đang áp dụng.
 
-### 6.5. `shop.c` – cửa hàng & sửa chữa
+### 6.5. Trận đấu: `battle.c`, `battle_log.c`
 
-- Kiểm tra đủ coin (`403`), giới hạn slot (`409`: tối đa 4 pháo, 4 tên lửa, 2 lớp giáp), điều kiện phụ thuộc (mua nguồn laze cần có pháo laze).
-- `SHIP_REPAIR n`: sửa `min(n, 1000 − HP)` điểm với giá 1 coin/HP; HP đầy → `409`. Tham số được kiểm tra chặt (`strtol`, không nhận số âm, số 0, chuỗi lẫn chữ, số tràn).
-- Trong trận: `SHIP_REPAIR` và mua giáp → `409` (L3).
+Thứ tự xử lý một phát bắn: kiểm tra đăng nhập, cú pháp, đội, trận, **đúng lượt**, mục tiêu; tính trên bản sao của hai con tàu; nếu là phát cuối thì cộng thưởng và lập kết quả trận; **lưu một lần** gồm cả tàu, tiền và kết quả; cuối cùng mới thông báo và chuyển lượt. Cả bốn cách kết thúc đều đi qua `match_finish()`, nơi duy nhất ghi lịch sử, báo cáo và phát `BATTLE_RESULT`.
 
-### 6.6. `battle.c` – thách đấu & chiến đấu
+### 6.6. Thống kê và lịch sử: `records.c`, `stats.c`
 
-**Thách đấu.** `CHALLENGE_SEND` lưu tên đội gửi vào `pending_challenger` của đội nhận (mỗi đội tối đa 1 lời mời), sau đó đẩy `210 CHALLENGE` tới cả đội nhận. `CHALLENGE_ACCEPT` kiểm tra lại toàn bộ điều kiện (đội gửi còn tồn tại, rảnh, còn tàu sống, còn người online), cấp một slot `Match`, gán `match_id` cho cả hai đội, xóa mọi lời mời liên quan và đẩy `210 BATTLE_START`. Lời mời "cũ" (đội gửi đã vào trận khác hoặc giải tán) được tự động dọn khi gặp (`challenge_drop_if_stale`).
+`data/history.txt` là nguồn dữ liệu duy nhất, mỗi trận một dòng, chỉ ghi nối thêm. Trong bộ nhớ, mỗi phi công có danh sách 16 trận gần nhất của riêng mình, nên người khác đấu liên tục cũng không đẩy trận của ai ra khỏi `HISTORY`. Bảng thống kê được tính lại từ tệp này khi khởi động và cập nhật bằng chính hàm đó khi có trận mới, nên không thể lệch nhau.
 
-**Xử lý một phát bắn (`cmd_attack`)**, theo thứ tự kiểm tra:
+Thưởng nằm ở `accounts.txt` còn kết quả nằm ở `history.txt`. Để mất điện giữa hai lần ghi không làm mất hoặc nhân đôi một trận, dòng kết quả được ghi **cùng lúc** với tiền thưởng vào `accounts.txt` (dòng `#match`) và ép xuống đĩa, rồi mới chuyển sang lịch sử; khi khởi động, server chép nốt dòng còn thiếu và bỏ qua dòng đã có.
 
-1. Đã đăng nhập (`401`); cú pháp và tên vũ khí hợp lệ (`400`).
-2. Có đội (`404`), đội đang trong trận (`409`), tàu mình còn HP (`403`).
-3. Mục tiêu tồn tại (`404`), không cùng đội (`400`), thuộc đội đối phương trong cùng trận (`404`), còn HP (`409`).
-4. Tính toán trên **bản sao** của hai con tàu: trừ đạn (`weapon_consume`, thiếu đạn / pháo → `403`), áp sát thương (`apply_damage`):
+### 6.7. Các dịch vụ
 
-   ```c
-   a = min(dam, armor);  armor -= a;  if (armor == 0) armor_layers = 0;
-   h = min(dam - a, hp); hp    -= h;
-   ```
+| Dịch vụ | Điểm đáng chú ý | Tài liệu |
+|---|---|---|
+| PORTAL | Mỗi khách một tiến trình; một khách làm hỏng tiến trình của mình không ảnh hưởng ai. `SIGCHLD` dọn tiến trình và trả chỗ | [PORTAL.md](services/PORTAL.md) |
+| OBSERVER | Một vòng `select()` phục vụ tới 100 người xem; người xem chậm bị ngắt chứ không làm chậm người khác | [OBSERVER.md](services/OBSERVER.md) |
+| VAULT | Cùng một giao thức nhị phân, hai động cơ thay thế được cho nhau: đa luồng và `poll()`; tệp tạm không tên | [VAULT.md](services/VAULT.md) |
+| BEACON | Trả lời `DISCOVER` ngay trong trình xử lý `SIGIO`, còn việc phân giải tên miền chậm thì để vòng lặp chính làm | [BEACON.md](services/BEACON.md) |
+| ARCHIVE | Giao thức truyền tệp tin cậy trên UDP do nhóm thiết kế: cửa sổ trượt, xác nhận chọn lọc, đo RTT, CRC32 | [ARCHIVE.md](services/ARCHIVE.md) |
 
-5. Ghi bản sao vào trạng thái thật. Nếu đây là phát hạ tàu cuối cùng của đối phương, cộng ngay `+REWARD_BATTLE_WIN` cho mọi thành viên đội thắng (chống tràn). Sau đó **lưu file một lần**; lỗi thì hoàn tác cả tàu lẫn coin và trả `500`.
-6. Phản hồi `200 ATTACK | ...` cho người bắn và `210 BATTLE_HIT` cho mọi người còn lại của hai đội.
-7. Nếu đối phương không còn tàu sống: `210 BATTLE_END` cho cả hai đội và `match_finish` giải phóng trận (`match_id = -1`).
+### 6.8. Client dòng lệnh và giao diện web
 
-**Kết thúc trận** có 4 đường: hạ toàn bộ (có thưởng), cả đội rời mạng (bỏ cuộc), `BATTLE_SURRENDER` (đầu hàng), cả hai đội rời mạng (hủy). Cả 4 đều đi qua một hàm duy nhất `match_finish`, nên việc giải phóng tài nguyên nhất quán.
-
-### 6.7. `src/client/main.c` – client CLI
-
-- Menu 0–23 theo nhóm: tài khoản, đội, rương, cửa hàng, chiến đấu (17 thách đấu, 18 nhận, 19 từ chối, 20 xem trận, 21 tấn công, 22 đầu hàng có xác nhận `YES`), 23 kiểm tra thông báo.
-- Kiểm tra đầu vào tại chỗ: không để trống, không chứa khoảng trắng; nhập sai menu 3 lần liên tiếp thì thoát.
-- Hiển thị phản hồi dài thành nhiều dòng (tách theo ` | `), tô màu (tắt khi đặt `NO_COLOR` hoặc khi đầu ra không phải terminal).
-- **Thông báo đẩy thời gian thực**: trên Linux/macOS, khi chờ người dùng chọn menu, client `poll()` đồng thời stdin và socket nên thông báo `210` hiện ngay lập tức. Trên Windows (console không `poll` được), thông báo được hiển thị trước mỗi lần in menu, sau mỗi lệnh, hoặc khi chọn 23.
-- Luồng rương tự động: nhận `200 QUESTION|...`, hiển thị câu hỏi, hỏi đáp án và gửi `CHEST_ANSWER`.
+- **CLI**: một luồng riêng đọc bàn phím nên thông báo hiện ngay cả trên Windows và khi người chơi đang gõ dở; tự nối lại khi mất mạng; tìm server trong LAN; menu cho cả năm dịch vụ.
+- **Web**: `play.mjs` giữ một kết nối TCP cho mỗi tab, chuyển thông báo đẩy thành Server-Sent Events. Trình duyệt không tự quyết định gì: giá, sát thương, lượt, đồng hồ đều lấy từ server.
 
 ---
 
 ## 7. Độ bền vững & xử lý tình huống bất thường
 
-Sau khi các module hoàn thành, nhóm chạy các đợt rà soát chéo (review code + viết test tấn công) và sửa các vấn đề sau:
-
-| # | Vấn đề phát hiện | Hậu quả nếu không sửa | Cách khắc phục |
-|---|---|---|---|
-| 1 | Client không đọc dữ liệu làm `send()` bị chặn | Toàn bộ server treo vì chạy đơn luồng | Socket non-blocking + ngân sách chờ 500 ms/vòng, quá hạn thì ngắt client đó |
-| 2 | Dòng lệnh > bộ đệm bị cắt, phần đuôi thành lệnh mới | Thực thi lệnh ngoài ý muốn | Chế độ `discarding`: bỏ cả dòng, báo `400` một lần |
-| 3 | Byte `NUL` giữa dòng | Lệnh bị cắt âm thầm | Từ chối với `400` |
-| 4 | Mất mạng không có FIN/RST | Phiên "ma" giữ tài khoản, giữ trận | TCP keepalive |
-| 5 | Ngắt client ngay trong lúc duyệt mảng `fds` | Bỏ sót / xử lý nhầm sự kiện của client khác | Đánh dấu `closing`, quét ngắt sau vòng duyệt |
-| 6 | Cả đội rời mạng giữa trận | Trận treo vĩnh viễn, đội kia bị khóa | Xử bỏ cuộc (L9) |
-| 7 | Đội trưởng rời mạng | Đội không thể thách đấu / đầu hàng | Chuyển quyền cho người online, nhận lại khi đăng nhập (L10) |
-| 8 | Sửa tàu giữa trận | Trận không bao giờ kết thúc | Chặn sửa tàu & lắp giáp trong trận (L3) |
-| 9 | Đội giải tán, đội mới trùng tên "thừa kế" lời thách đấu | Bị kéo vào trận ngoài ý muốn | `battle_on_team_disband` hủy lời mời và báo cho đội nhận |
-| 10 | Username / mật khẩu chứa khoảng trắng | Hỏng file `accounts.txt` | Kiểm tra định dạng khi `REGISTER` |
-| 11 | `TEAM_LIST` với nhiều đội vượt bộ đệm | Danh sách bị cắt | Bộ đệm phản hồi 8192 byte (`MAX_RESPONSE_LEN`), test với 50 đội |
-| 12 | Ghi file lỗi giữa chừng | RAM và file lệch nhau, mất coin | Ghi nguyên tử tmp + rename; hoàn tác trong RAM và trả `500` |
-| 13 | Mở rương liên tục để đổi câu hỏi | Chọn được câu dễ | Một câu hỏi mở mỗi lúc (L5) |
-| 14 | Thắng do đầu hàng / bỏ cuộc được thưởng | Cày coin bằng tài khoản phụ | Chỉ thưởng khi hạ toàn bộ (L7) |
-| 15 | Test ghi đè `data/accounts.txt` của repo, dùng cổng cố định | Test làm bẩn dữ liệu, chạy song song bị xung đột | Mọi bộ test chạy trên bản sao tạm của `data/` và cổng ngẫu nhiên |
+| Tình huống | Nếu không xử lý | Cách xử lý |
+|---|---|---|
+| Client không đọc dữ liệu | Server treo hoặc hết bộ nhớ | Vòng đệm riêng có giới hạn, quá 10 giây thì ngắt |
+| Lệnh dính nhau, chia nhỏ, quá dài, có byte `NUL` | Thực hiện nhầm lệnh | Tách dòng trên vòng đệm, bỏ trọn dòng lỗi |
+| Rút cáp mạng (không có FIN/RST) | "Phiên ma" giữ tài khoản và trận hàng phút | `PING`, `TCP_USER_TIMEOUT`, keepalive |
+| Người chơi quay lại trước khi server biết kết nối cũ đã chết | Bị từ chối dù có vé hợp lệ | Kết nối cũ có dấu hiệu chết thì người có vé được tiếp quản; client thử lại đủ 30 giây |
+| Phản hồi của `RESUME` bị mất giữa đường | Mất cả vé cũ lẫn vé mới | Vé cũ còn hiệu lực tới khi phiên mới gửi lệnh đầu tiên |
+| Đoán mật khẩu hàng loạt, song song | Lộ mật khẩu; tắc hàng đợi băm | Đếm chung mọi cửa vào, mỗi tài khoản một lần kiểm tra, hủy việc của người đã ngắt |
+| Mời, thách đấu, ra vào trận lặp lại không ngừng | Thông báo làm đầy vòng đệm của người nhận, họ bị ngắt giữa trận | Mỗi tài khoản 20 lần liền một mạch, rồi nửa giây một lần, quá thì `429` |
+| Một đội lạ thách đấu liên tục để chiếm chỗ, hai đội muốn đấu với nhau không mời được nhau | Không ai vào được trận | Mỗi đội nhận lời thách đấu của nhiều đội cùng lúc; đội bị từ chối phải chờ hết 60 giây |
+| Một người mua đồ liên tục, mỗi lần ghi lại cả tệp | Mọi người khác phải chờ | Sau một lệnh có ghi tệp, server phục vụ người khác trước |
+| Một máy mở hàng trăm kết nối tới một dịch vụ hoặc cổng web | Người khác không còn chỗ | Mỗi địa chỉ IP được tối đa nửa số chỗ (OBSERVER: một phần ba) |
+| Cố tình sai mật khẩu của người khác | Khóa họ khỏi trận đang đấu | Khóa chỉ chặn đăng nhập mới, phiên đang mở và `RESUME` không bị ảnh hưởng |
+| Mất điện hoặc `kill -9` giữa lúc ghi tệp | Hỏng dữ liệu, thưởng mà không có lịch sử | Ghi tệp tạm, ép xuống đĩa rồi đổi tên; tiền và kết quả trong cùng một lần ghi |
+| Đĩa đầy hoặc tệp bị khóa | RAM và đĩa lệch nhau | Hoàn tác trong RAM, trả `500`; thưởng và lịch sử của trận vừa xong thì thử ghi lại mỗi giây |
+| Hai server cùng thư mục `data/` | Ghi đè lẫn nhau | Khóa tệp, server thứ hai không khởi động |
+| Server chết đột ngột | Dịch vụ mồ côi giữ cổng | Tiến trình con tự tắt theo cha (`PR_SET_PDEATHSIG`) |
 
 ---
 
 ## 8. Kiểm thử
 
-### 8.1. Phương pháp
+### 8.1. Cách làm
 
-Tất cả các bộ test là script Python dùng **socket TCP thật**: mỗi bộ khởi động một server mới trên **bản sao tạm** của thư mục `data/` và **cổng ngẫu nhiên**, đóng vai nhiều client cùng lúc, rồi kiểm tra từng mã phản hồi, nội dung, thông báo `210` nhận được và dữ liệu đã lưu trong `accounts.txt`. `tests/run_all.py` chạy cả 5 bộ và lưu log vào [`docs/test-logs/`](test-logs/).
+`make test` biên dịch rồi chạy 23 bộ kiểm thử **song song** (riêng bộ dùng trình duyệt chạy một mình, sau cùng). Mỗi bộ khởi động server thật trên thư mục dữ liệu tạm và cổng ngẫu nhiên, nói chuyện qua socket thật, và không đụng tới `data/` của dự án. Các mốc thời gian dài (30 giây giữ chỗ, 60 giây khóa...) được kiểm bằng `server_fast`: cùng mã nguồn, chỉ biên dịch với các hằng số thời gian ngắn hơn. Log của lần chạy trên bản nộp: [test-logs/](test-logs/), ghi bằng `python3 tests/run_all.py --save-logs`.
 
-| Bộ test | Số bước kiểm tra | Nội dung chính |
+| Nhóm | Bộ kiểm thử | Kiểm tra điều gì |
 |---|---|---|
-| `test_team.py` | 9 nhóm | 9 lệnh quản lý đội, thông báo `210`, quyền Đội trưởng (`403`), giới hạn 3/3, dọn lời mời chéo đội, chuyển quyền & giải tán |
-| `test_economy.py` | 1 kịch bản dài | 3 loại rương (đúng / sai / chưa mở / **chống đổi câu hỏi**), 6 vật phẩm, giới hạn slot, thiếu coin, tham số sửa tàu sai, **lỗi ghi file → `500` và hoàn tác**, dữ liệu còn nguyên sau khi kết nối lại |
-| `test_battle.py` | 22 bước | Thách đấu / từ chối / chấp nhận, khóa đội, công thức Armor–HP, 3 vũ khí, hết đạn, tàu bị hạ, cấm sửa tàu trong trận, **thưởng thắng +1000 cho mọi thành viên**, **không thưởng khi đối phương bỏ cuộc**, **đầu hàng** (quyền Đội trưởng, `409` ngoài trận), bỏ cuộc khi rớt mạng / `LOGOUT`, lời mời của đội đã giải tán |
-| `test_client.py` | 8 bước | Điều khiển **client thật** qua stdin/stdout: đăng nhập, hiển thị thông báo, định dạng nhiều dòng, luồng rương, kiểm tra đầu vào, **xác nhận đầu hàng**, thoát sạch |
-| `test_e2e.py` | 18 bước | (A) kịch bản 3 vs 3 đầy đủ từ đăng ký đến hết trận; (B) mất kết nối giữa trận, đăng nhập lại; (C) dữ liệu phân mảnh từng byte, nhiều lệnh dính nhau, 60 kết nối đồng thời với một nửa ngắt đột ngột; (D) kiểm tra đầu vào độc hại, dòng quá dài bị bỏ trọn, dòng đúng 2046 byte (LF / CRLF) vẫn được nhận, `NUL`, chuyển quyền, 50 đội, **client đọc chậm và client không đọc** (410 KB thông báo đẩy) |
+| Luật chơi và dữ liệu | `test_team`, `test_battle`, `test_combat`, `test_records`, `test_economy` | Từng lệnh và từng lý do từ chối; bốn cách kết thúc trận; thưởng, thống kê, đấu lại; tệp dữ liệu sau khi `kill -9` giữa lúc ghi |
+| Phiên và độ bền | `test_sessions`, `test_recovery`, `test_expiry`, `test_e2e`, `test_lan` | Khóa tài khoản, khôi phục phiên, lệnh bị chia nhỏ hoặc dính nhau, client không đọc, rút cáp giữa nhiều máy ảo |
+| Giao diện | `test_client`, `test_demo`, `test_ui`, `test_browser` | Client thật được gõ phím qua đường ống, kể cả toàn bộ [DEMO.md](DEMO.md); cổng web; Chrome thật với cửa sổ rộng từ 320 đến 1280 px |
+| Năm dịch vụ | `test_services`, `test_portal`, `test_observer`, `test_vault`, `test_beacon`, `test_archive`, `test_plan` | Đúng giao thức và đúng mô hình đề yêu cầu; đường truyền mất, lặp, đảo, hỏng gói; dịch vụ chết hoặc bị phá |
+| Kiểm chéo | `test_monkey`, `test_docs` | Chơi ngẫu nhiên và so từng bước với một mô hình luật chơi viết độc lập bằng Python; lệnh, giá, liên kết trong tài liệu khớp với chương trình |
+
+`test_lan` chỉ chạy trên Linux, `test_browser` cần Node.js 22 và Chrome hoặc Edge; thiếu thì được ghi là bỏ qua chứ không tính là đạt.
 
 ### 8.2. Kết quả
 
-| Nền tảng | Trình biên dịch | Kết quả |
+Lần chạy trên đúng bản mã này, ngày 30/12/2026, trên một máy tính (AMD Ryzen 7 7730U, 16 luồng, Windows 11; Ubuntu 24.04 chạy trong WSL 2 trên cùng máy):
+
+| Hệ điều hành | Đạt | Lỗi | Bỏ qua | Thời gian |
+|---|---|---|---|---|
+| Windows 11 | 22 | 0 | 1: `test_lan`, cần mạng ảo của Linux | 103 giây |
+| Ubuntu 24.04 | 22 | 0 | 1: `test_browser`, máy này chỉ có Node.js 18 | 76 giây |
+
+- Trong lần chạy đó, `test_monkey` gửi khoảng 74.000 lệnh và chơi 78 trận ngẫu nhiên; mọi câu trả lời và mọi bước của trận đều khớp với mô hình viết độc lập.
+
+### 8.3. Số đo
+
+Đo bằng `python3 tools/measure.py` trên máy tính ở mục 8.2, lúc máy rảnh. Client và server cùng nằm trên một máy, nên đây là số đo của chương trình, không tính độ trễ của đường truyền.
+
+| Đo gì | Windows 11 | Ubuntu 24.04 (WSL 2) |
 |---|---|---|
-| Windows 11 | MinGW-w64 gcc 15.2, `-Wall -Wextra` | 5/5 bộ test **PASSED**, biên dịch không cảnh báo |
-| Ubuntu 24.04 (WSL) | gcc 13.3, `-Wall -Wextra -O2` | 5/5 bộ test **PASSED**, biên dịch không cảnh báo |
-| Ubuntu 24.04 (WSL) | gcc 13.3, `-fsanitize=address,undefined` | 5/5 bộ test **PASSED**, **0 báo cáo** AddressSanitizer / UBSan |
+| Đăng nhập khi server rảnh (PBKDF2, 600 000 vòng) | 314 ms | 421 ms |
+| 30 người đăng ký cùng một lúc: người cuối cùng xong sau | 2,8 giây | 4,3 giây |
+| Trong lúc đó, `PING` của một người khác chậm nhất | 4,3 ms | 2,3 ms |
+| Một lệnh `STATUS`, gửi đi và nhận về: thường gặp / 99 % không quá | 0,10 / 0,28 ms | 0,31 / 0,57 ms |
+| Một lần mua hàng, ghi lại cả tệp 256 tài khoản | 4,2 ms | 1,1 ms |
+| 100 client cùng gửi dồn 200 000 lệnh `PING`: số lệnh mỗi giây | 478.758 | 319.500 |
+| Một phát bắn tới đủ 50 người xem qua OBSERVER sau | 4,3 ms | 2,5 ms |
+| VAULT mã hóa một tệp 16 MB, gửi đi và nhận về: đa luồng / `poll()` | 0,21 / 0,20 giây | 0,36 / 0,22 giây |
+| ARCHIVE truyền một tệp 5 MB: gửi / nhận | 0,2 / 0,2 giây | 0,2 / 0,2 giây |
+| ARCHIVE truyền một tệp 5 MB, đường truyền mất 1 % số gói: gửi / nhận | 0,5 / 0,3 giây | 0,5 / 0,5 giây |
+| ARCHIVE truyền một tệp 5 MB, đường truyền mất 5 % số gói: gửi / nhận | 0,9 / 0,8 giây | 0,9 / 0,7 giây |
+| Dung lượng trang web phải tải: lần đầu / mở lại | 208 / 3 KB | 208 / 3 KB |
 
-Log chi tiết: `docs/test-logs/<bộ test>.windows.log` và `docs/test-logs/<bộ test>.linux.log`. Dòng `Khong the luu file accounts.txt: Permission denied` trong log của `test_economy` là **có chủ đích**: bộ test cố tình chặn file tạm để kiểm tra nhánh lỗi `500` và việc hoàn tác.
+Đăng nhập chậm là cố ý: băm 600 000 vòng làm việc dò mật khẩu tốn kém, còn vòng lặp chính vẫn trả lời người khác trong vài mili giây. Mua hàng chậm hơn `STATUS` nhiều lần vì mỗi lần mua ghi lại cả tệp tài khoản.
 
-Một số số liệu đáng chú ý từ test:
+### 8.4. Điều chưa kiểm thử được
 
-- Client đọc chậm (D5a): độ trễ lớn nhất mà người chơi khác phải chịu là **0 ms**.
-- Client không đọc (D5b): server đẩy ~410 KB thông báo, sau đó ngắt client đó và **vẫn phản hồi bình thường** với người chơi khác.
-- 60 kết nối đồng thời, 30 kết nối bị ngắt đột ngột (C2): server vẫn sống và trạng thái nhất quán.
+**Hai máy tính vật lý.** Mục cuối của issue #15 cần ít nhất hai máy thật và nhóm chưa làm; các bước và chỗ ghi kết quả ở [DEMO.md, mục 8](DEMO.md#8-trên-nhiều-máy-lan-hoặc-vpn). Những gì đã thử thay thế đều nằm trên một máy tính (30/12/2026):
+
+| Môi trường | Đã chơi | Cắt mạng 12 – 15 giây | Cắt hẳn |
+|---|---|---|---|
+| Các máy ảo trong một mạng LAN ảo (`test_lan.py`, chạy lại mỗi lần `make test` trên Linux) | 2v2 từ năm máy | tự trở lại đúng trận, đúng lượt | xử thua sau 40 giây |
+| Hai nút của một mạng Tailscale thật, nối trực tiếp | 2v2 bằng client, 1v1 bằng Chrome, PORTAL và VAULT | trở lại 1 – 2 giây sau khi có mạng | xử thua sau 40 giây |
+| Hai nút Tailscale đi vòng qua trạm chuyển tiếp ở Singapore, đo được khoảng 14 KB/s | 2v2 bằng client, 1v1 qua cổng web, mỗi lệnh 0,26 giây | chưa thử | chưa thử |
+
+Trên đường đi vòng, trang web lúc đó không mở nổi vì ảnh nền nặng 2 MB. Sau khi giảm lần tải đầu còn 0,2 MB, Chrome chơi được trọn trận, kể cả bị cắt mạng 15 giây, trên một đường truyền mô phỏng cùng tốc độ.
+
+**Những điều khác:**
+
+- Tường lửa thật và gói quảng bá UDP của `--find` trên Windows: chỉ thử trong một máy.
+- Các giới hạn dài (60 giây im lặng của VAULT, 10 phút của PORTAL) chỉ thử với mốc thời gian rút ngắn, không chờ đủ thời gian thật.
+- Đĩa đầy: thử trên Linux, chưa thử trên Windows.
+- Tên miền có nhiều bản ghi ngược: `gethostbyaddr()` của glibc chỉ trả về tên đầu tiên, nên BEACON cũng chỉ hiện một tên.
 
 ---
 
-## 9. Hướng dẫn biên dịch, chạy & demo
+## 9. Biên dịch, chạy & demo
 
 ```bash
-# Linux / macOS
-make                       # -> ./server, ./client
-./server 5500              # Terminal 1
-./client 127.0.0.1 5500    # Terminal 2, 3, ...
-make test                  # build + chạy toàn bộ kiểm thử, ghi log vào docs/test-logs/
+# Linux (Ubuntu/Debian cần: sudo apt install build-essential libssl-dev)
+make -j4                         # tạo ./server và ./client
+./server 5500                    # game ở cổng 5500, năm dịch vụ ở 5501 – 5505
+./client 127.0.0.1 5500          # hoặc ./client --find để tìm server trong LAN
+make test
 
 # Windows (MinGW-w64)
-mingw32-make
-server.exe 5500
-client.exe 127.0.0.1 5500
-mingw32-make test
+mingw32-make -j4
+.\server.exe 5500
+.\client.exe 127.0.0.1 5500
+
+# Giao diện web (cần Node.js)
+node play.mjs                    # tự biên dịch và chạy server, mở http://127.0.0.1:8080
+node play.mjs --lan              # cho các máy khác trong mạng cùng chơi
 ```
 
-Tài khoản mẫu: `pilot1` … `pilot6`, mật khẩu `123456` (500 coin mỗi tài khoản).
-
-Kịch bản demo từng bước (2 đội × 3 phi công, mọi chức năng, mất kết nối giữa trận, thưởng thắng, đầu hàng): [`docs/DEMO.md`](DEMO.md).
-
-Bảng menu client:
-
-| Số | Chức năng | Số | Chức năng |
-|---|---|---|---|
-| 1 | Đăng ký | 13 | Rời đội |
-| 2 | Đăng nhập | 14 | Mở rương & trả lời |
-| 3 | Đăng xuất | 15 | Mua trang bị |
-| 4 | Trạng thái tàu | 16 | Sửa tàu |
-| 5 | Tạo đội | 17 | Thách đấu |
-| 6 | Danh sách đội | 18 | Nhận thách đấu |
-| 7 | Thông tin đội | 19 | Từ chối thách đấu |
-| 8 | Mời vào đội | 20 | Xem trận đấu |
-| 9 | Nhận lời mời | 21 | Tấn công |
-| 10 | Xin vào đội | 22 | Đầu hàng (xác nhận `YES`) |
-| 11 | Duyệt vào đội | 23 | Kiểm tra thông báo |
-| 12 | Kick thành viên | 0 | Thoát |
+Kịch bản demo từng bước: [DEMO.md](DEMO.md). Menu client và phím tắt: [README](../README.md).
 
 ---
 
@@ -448,14 +389,15 @@ Bảng menu client:
 
 | Hạn chế hiện tại | Hướng phát triển |
 |---|---|
-| Mật khẩu lưu **dạng rõ** trong `accounts.txt`, truyền không mã hóa | Băm mật khẩu có muối (vd. SHA-256 + salt / bcrypt); dùng TLS cho kết nối |
-| Đội & trận chỉ nằm trong RAM: server khởi động lại thì mất | Lưu đội vào file riêng; trận đang diễn ra có thể hủy an toàn khi khởi động |
-| Mỗi thay đổi ghi lại **toàn bộ** `accounts.txt` (O(số tài khoản)) | Phù hợp quy mô 256 tài khoản; quy mô lớn hơn nên dùng CSDL nhúng (SQLite) |
-| Rương không có thời gian hồi; ngân hàng chỉ 25 câu nên người chơi có thể học thuộc | Thêm thời gian hồi theo cấp rương, giới hạn số rương / giờ, mở rộng ngân hàng câu hỏi |
-| Trận đấu tự do bắn (không theo lượt) nên ai thao tác nhanh có lợi | Có thể thêm chế độ theo lượt hoặc giới hạn tốc độ bắn (cooldown theo vũ khí) |
-| Trên Windows, thông báo đẩy chỉ hiện khi người chơi thao tác (console không `poll` được) | Dùng luồng riêng đọc socket hoặc `WaitForMultipleObjects` trên console handle |
-| Client chỉ có giao diện dòng lệnh | Giao diện đồ họa / web dùng lại nguyên giao thức hiện tại |
+| Đường truyền chưa mã hóa: chỉ nên chơi trong mạng tin cậy hoặc qua VPN | TLS cho TCP, DTLS hoặc QUIC cho ARCHIVE |
+| Đội và trận đang diễn ra chỉ nằm trong RAM, server khởi động lại thì mất | Lưu đội ra tệp; trận dở dang có thể hủy và hoàn trang bị |
+| Mỗi thay đổi ghi lại toàn bộ `accounts.txt`, nên hàng trăm người mua đồ cùng một giây sẽ làm mọi người chậm lại | Đủ cho 256 tài khoản; lớn hơn thì dùng SQLite |
+| Cân bằng dựa trên mô phỏng với chiến thuật đơn giản | Thu thập nhật ký trận thật rồi chạy lại phân tích |
+| Ai cũng đăng ký được, nên một người có thể tạo hết 256 tài khoản | Xác nhận qua email, hoặc giới hạn số lần đăng ký của mỗi địa chỉ |
+| Hai tài khoản của một người đấu với nhau vẫn làm đẹp được bảng xếp hạng, và mỗi tài khoản mới (có sẵn 1000 HP) cho người thắng 1000 coin đúng một lần | Chỉ tính vài trận mỗi ngày giữa cùng hai đội, hoặc xếp hạng theo Elo |
+| Rương không có thời gian hồi, người chơi có thể học thuộc 42 câu | Thêm thời gian hồi theo cấp rương, mở rộng ngân hàng câu hỏi |
+| Năm dịch vụ chỉ có menu trong client dòng lệnh | Đưa phần xem trực tiếp và tải báo cáo lên web |
 
 ---
 
-*Tài liệu liên quan:* [README](../README.md) · [Đặc tả giao thức](PROTOCOL.md) · [Kịch bản demo](DEMO.md) · [Phân công](TASK_SPLIT.md) · [Log kiểm thử](test-logs/)
+*Tài liệu liên quan:* [README](../README.md) · [Đặc tả giao thức](PROTOCOL.md) · [Đối chiếu HW5 – HW8](HOMEWORK.md) · [Cân bằng](BALANCE.md) · [Kịch bản demo](DEMO.md) · [Phân công](TASK_SPLIT.md)

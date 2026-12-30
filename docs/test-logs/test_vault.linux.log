@@ -1,0 +1,62 @@
+# Run at 2026-12-30T00:04:57 on Linux 6.6.87.2-microsoft-standard-WSL2 (x86_64), Python 3.12.3
+# Suite: VAULT service: Caesar cipher over Opcode/Length/Payload (HW6.1, HW7.1)
+# Result: PASSED in 21.5s
+
+--- exchange threads
+[PASS] Known vectors, every byte value, keys of any size, files from 0 bytes to 5 MB, 50000 tiny frames
+[PASS] Frames split byte by byte, frames glued together, client that half-closes and then reads
+[PASS] Ten clients at once get their own results
+--- exchange poll
+[PASS] Known vectors, every byte value, keys of any size, files from 0 bytes to 5 MB, 50000 tiny frames
+[PASS] Frames split byte by byte, frames glued together, client that half-closes and then reads
+[PASS] Ten clients at once get their own results
+--- refusals threads
+[PASS] 20 kinds of protocol errors are answered with Opcode 3 at once
+[PASS] Opcode 3 survives 4 MB that are still on their way; 16 MB are accepted, one byte more is not
+[PASS] A refused client that keeps sending is cut off after five seconds
+--- refusals poll
+[PASS] 20 kinds of protocol errors are answered with Opcode 3 at once
+[PASS] Opcode 3 survives 4 MB that are still on their way; 16 MB are accepted, one byte more is not
+[PASS] A refused client that keeps sending is cut off after five seconds
+--- crowd threads
+[PASS] Client 33, and client 17 of one address, are refused; the others keep their files; a free place is given away again
+[PASS] 192 connections of one machine do not keep another one waiting
+[PASS] 104 silent connections cost at most 64 descriptors and 64 threads
+--- crowd poll
+[PASS] Client 33, and client 17 of one address, are refused; the others keep their files; a free place is given away again
+[PASS] 192 connections of one machine do not keep another one waiting
+[PASS] 104 silent connections cost at most 64 descriptors and 0 threads
+--- vanishing threads
+[PASS] 144 clients vanished at 6 stages; (descriptors, threads) before (4, 1), after (4, 1)
+[PASS] kill -9 in the middle of nine transfers leaves nothing in data/vault
+--- vanishing poll
+[PASS] 144 clients vanished at 6 stages; (descriptors, threads) before (4, 1), after (4, 1)
+[PASS] kill -9 in the middle of nine transfers leaves nothing in data/vault
+--- idle threads
+[PASS] Whoever does nothing for 2 s loses the connection, a slow but busy client does not
+--- idle poll
+[PASS] Whoever does nothing for 2 s loses the connection, a slow but busy client does not
+--- fairness threads
+[PASS] Waiting two seconds for slow clients costs 0 ms of processor time
+[PASS] A small file takes 10.7 ms (worst 92 ms) while the server works on 16 MB for 581 ms
+--- fairness poll
+[PASS] Waiting two seconds for slow clients costs 0 ms of processor time
+[PASS] A small file takes 2.4 ms (worst 81 ms) while the server works on 16 MB for 717 ms
+--- menu threads
+[PASS] Encrypt, decrypt with the suggested names, transform a file in place, ask before replacing a file
+[PASS] Clear messages; a failed transfer changes nothing; an early answer causes no deadlock
+[PASS] Ten clients send a file of the same name at once: ten correct results
+--- menu poll
+[PASS] Encrypt, decrypt with the suggested names, transform a file in place, ask before replacing a file
+[PASS] Clear messages; a failed transfer changes nothing; an early answer causes no deadlock
+[PASS] Ten clients send a file of the same name at once: ten correct results
+--- beside_the_game threads
+[PASS] The game server starts the service with the chosen engine
+--- beside_the_game poll
+[PASS] The game server starts the service with the chosen engine
+--- full_disk threads
+[PASS] No file is accepted, and none is finished, when less than 200 MB of disk would remain
+--- full_disk poll
+[PASS] No file is accepted, and none is finished, when less than 200 MB of disk would remain
+
+ALL VAULT TESTS PASSED!

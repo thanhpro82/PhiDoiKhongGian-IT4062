@@ -1,0 +1,12 @@
+# Run at 2026-12-30T00:04:57 on Linux 6.6.87.2-microsoft-standard-WSL2 (x86_64), Python 3.12.3
+# Suite: Accounts, sessions and lobby (#15-#17)
+# Result: PASSED in 29.2s
+
+--- lobby
+
+--- homework_accounts
+
+--- questions_of_services
+
+
+Session, authentication and lobby checks passed.
